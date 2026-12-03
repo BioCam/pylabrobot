@@ -4938,6 +4938,22 @@ class TestDispenseInSimulation(_SimulatedPlateWithWater):
     bottom = well.get_location_wrt(self.deck, "c", "c", "cavity_bottom").z
     return f"{round((bottom + height) * 10):04}"
 
+  async def test_the_aspirate_and_the_dispense_carry_the_tadm_settings(self):
+    sent = self._record("C0AS")
+    tadm = {"enforce_limit_curve_control": True, "storage_level": "all"}
+    await self.pipettes.aspirate(self.wells[:2], piston_volumes=[50.0, 20.0], **tadm)
+    await self.pipettes.dispense(self.wells[2:4], piston_volumes=[50.0, 20.0], **tadm)
+    self.assertEqual([c[:4] for c in sent], ["C0AS", "C0DS"])
+    for command in sent:
+      self.assertIn("gj1gk2", command)
+
+  async def test_errors_only_storage_without_enforcement_is_refused(self):
+    sent = self._record("C0AS")
+    for step in (self.pipettes.aspirate, self.pipettes.dispense):
+      with self.subTest(step=step.__name__), self.assertRaisesRegex(ValueError, "errors_only"):
+        await step(self.wells[:2], piston_volumes=[20.0, 20.0], storage_level="errors_only")
+    self.assertEqual(sent, [])
+
   async def test_the_tips_give_and_the_wells_take_in_one_command(self):
     await self.pipettes.aspirate(self.wells[:2], piston_volumes=[50.0, 20.0])
     sent = self._record()

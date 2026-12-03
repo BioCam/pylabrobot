@@ -6053,14 +6053,15 @@ class Pipettes:
     pull_out_distances_transport_air: Optional[List[float]] = None,
     transport_air_volumes: Optional[List[float]] = None,
     limit_curve_indices: Optional[List[int]] = None,
+    enforce_limit_curve_control: bool = False,
+    storage_level: Literal["none", "errors_only", "all"] = "none",
     minimum_traverse_height_end: Optional[float] = None,
   ) -> None:
     """Aspirate at each place given, the channels together, in one `C0 AS`.
 
     Positions and heights on the deck in mm, volumes in uL, speeds in mm/s or uL/s, times in s.
     Arguments in the order the aspiration runs. No model update: `aspirate` does that. Fields
-    legacy never varied (aspiration type, TADM, recording, second-section search) go as it sent
-    them.
+    legacy never varied (aspiration type, second-section search) go as it sent them.
 
     Args:
       use_channels: which channels, 0-indexed from the back, ascending. Every list below is one
@@ -6094,6 +6095,8 @@ class Pipettes:
       pull_out_distances_transport_air: rise before drawing transport air. 10.0 when None.
       transport_air_volumes: air drawn after the liquid. 0.0 when None.
       limit_curve_indices: TADM limit curve, 0 for none. 0 when None.
+      enforce_limit_curve_control: abort the plunger when pressure leaves the limit curve (`gj`).
+      storage_level: which curves the TADM FIFO keeps (`gk`).
       minimum_traverse_height_end: tip bottom height at the end. `default_minimum_traverse_height`
         when None.
 
@@ -6342,8 +6345,8 @@ class Pipettes:
         mix_speed=[tenths(v) for v in mix_speed],
         mix_surface_following_distance=[tenths(v) for v in mix_following],
         limit_curve_index=list(limit_curve),
-        tadm_algorithm=False,
-        recording_mode=0,
+        tadm_algorithm=enforce_limit_curve_control,
+        recording_mode=self._TADM_STORAGE_LEVELS.index(storage_level),
         use_2nd_section_aspiration=[False] * n,
         retract_height_over_2nd_section_to_empty_tip=[0] * n,
         dispensation_speed_during_emptying_tip=[500] * n,
@@ -6522,6 +6525,8 @@ class Pipettes:
     pull_out_distances_transport_air: Optional[Sequence[float]] = None,
     transport_air_volumes: Optional[Sequence[float]] = None,
     limit_curve_indices: Optional[Sequence[int]] = None,
+    enforce_limit_curve_control: bool = False,
+    storage_level: Literal["none", "errors_only", "all"] = "none",
     minimum_traverse_height_start: Optional[float] = None,
     minimum_traverse_height_during: Optional[float] = None,
     minimum_traverse_height_end: Optional[float] = None,
@@ -6598,6 +6603,10 @@ class Pipettes:
         10.0 when None.
       transport_air_volumes: air drawn after the liquid, in uL. The class's, else 0.0, when None.
       limit_curve_indices: TADM limit curve, 0 for none, per container. 0 when None.
+      enforce_limit_curve_control: abort the plunger when pressure leaves the limit curve (`gj`),
+        for the whole command. A curve is stored only with it on.
+      storage_level: which curves each channel's TADM FIFO keeps (`gk`), read back with
+        `read_tadm_curve`. Needs `set_tadm_mode` and `reset_tadm_limit_curves` first.
       minimum_traverse_height_start: raise of every low channel before the first batch, in mm.
         `default_minimum_traverse_height` when None.
       minimum_traverse_height_during: the same between batches, and each batch's end height.
@@ -6683,6 +6692,10 @@ class Pipettes:
       """What is given, else what the liquid classes say, else nothing: legacy's own defaults."""
       return from_class(name, given, n, classes, ASPIRATE_CLASS_ATTRIBUTES)
 
+    if storage_level not in self._TADM_STORAGE_LEVELS:
+      raise ValueError(f"storage_level must be one of {self._TADM_STORAGE_LEVELS}")
+    if storage_level == "errors_only" and not enforce_limit_curve_control:
+      raise ValueError('storage_level="errors_only" keeps nothing without enforcement')
     per_container_settings = {
       "flow_rates": by_class("flow_rates", flow_rates),
       "clot_detection_heights": by_class("clot_detection_heights", clot_detection_heights),
@@ -6877,6 +6890,8 @@ class Pipettes:
         pre_mixes=batch_mixes,
         surface_following_distances=batch_following,
         minimum_traverse_height_end=end if last else during,
+        enforce_limit_curve_control=enforce_limit_curve_control,
+        storage_level=storage_level,
         **kwargs_to_start_from_current_positions,
         **per_channel_settings,
       )
@@ -7044,13 +7059,14 @@ class Pipettes:
     swap_speeds: Optional[List[float]] = None,
     pull_out_distances_transport_air: Optional[List[float]] = None,
     limit_curve_indices: Optional[List[int]] = None,
+    enforce_limit_curve_control: bool = False,
+    storage_level: Literal["none", "errors_only", "all"] = "none",
     minimum_traverse_height_end: Optional[float] = None,
   ) -> None:
     """Dispense at each place given, the channels together, in one `C0 DS`.
 
     Positions and heights on the deck in mm, volumes in uL, speeds in mm/s or uL/s, times in s.
-    Arguments in the order the dispense runs. No model update: `dispense` does that. TADM and
-    recording go as legacy sent them, off.
+    Arguments in the order the dispense runs. No model update: `dispense` does that.
 
     Args:
       use_channels: which channels, 0-indexed from the back, ascending. Every list below is one
@@ -7087,6 +7103,8 @@ class Pipettes:
       swap_speeds: speed of leaving the liquid. 10.0 when None.
       pull_out_distances_transport_air: rise before drawing transport air. 10.0 when None.
       limit_curve_indices: TADM limit curve, 0 for none. 0 when None.
+      enforce_limit_curve_control: abort the plunger when pressure leaves the limit curve (`gj`).
+      storage_level: which curves the TADM FIFO keeps (`gk`).
       minimum_traverse_height_end: tip bottom height at the end. `default_minimum_traverse_height`
         when None.
 
@@ -7328,8 +7346,8 @@ class Pipettes:
         mix_speed=[tenths(v) for v in mix_speed],
         mix_surface_following_distance=[tenths(v) for v in mix_following],
         limit_curve_index=list(limit_curve),
-        tadm_algorithm=False,
-        recording_mode=0,
+        tadm_algorithm=enforce_limit_curve_control,
+        recording_mode=self._TADM_STORAGE_LEVELS.index(storage_level),
       )
     finally:
       await self._record_after_command(use_channels)
@@ -7367,6 +7385,8 @@ class Pipettes:
     swap_speeds: Optional[Sequence[float]] = None,
     pull_out_distances_transport_air: Optional[Sequence[float]] = None,
     limit_curve_indices: Optional[Sequence[int]] = None,
+    enforce_limit_curve_control: bool = False,
+    storage_level: Literal["none", "errors_only", "all"] = "none",
     minimum_traverse_height_start: Optional[float] = None,
     minimum_traverse_height_during: Optional[float] = None,
     minimum_traverse_height_end: Optional[float] = None,
@@ -7442,6 +7462,10 @@ class Pipettes:
       pull_out_distances_transport_air: rise before drawing transport air, in mm, per container.
         10.0 when None.
       limit_curve_indices: TADM limit curve, 0 for none, per container. 0 when None.
+      enforce_limit_curve_control: abort the plunger when pressure leaves the limit curve (`gj`),
+        for the whole command. A curve is stored only with it on.
+      storage_level: which curves each channel's TADM FIFO keeps (`gk`), read back with
+        `read_tadm_curve`. Needs `set_tadm_mode` and `reset_tadm_limit_curves` first.
       minimum_traverse_height_start: raise of every low channel before the first batch, in mm.
         `default_minimum_traverse_height` when None.
       minimum_traverse_height_during: the same between batches, and each batch's end height.
@@ -7550,6 +7574,10 @@ class Pipettes:
       """What is given, else what the liquid classes say, else nothing: legacy's own defaults."""
       return from_class(name, given, n, classes, DISPENSE_CLASS_ATTRIBUTES)
 
+    if storage_level not in self._TADM_STORAGE_LEVELS:
+      raise ValueError(f"storage_level must be one of {self._TADM_STORAGE_LEVELS}")
+    if storage_level == "errors_only" and not enforce_limit_curve_control:
+      raise ValueError('storage_level="errors_only" keeps nothing without enforcement')
     per_container_settings = {
       "flow_rates": by_class("flow_rates", flow_rates),
       "transport_air_volumes": by_class("transport_air_volumes", transport_air_volumes),
@@ -7744,6 +7772,8 @@ class Pipettes:
         post_mixes=batch_mixes,
         surface_following_distances=batch_following,
         minimum_traverse_height_end=end if last else during,
+        enforce_limit_curve_control=enforce_limit_curve_control,
+        storage_level=storage_level,
         **kwargs_to_start_from_current_positions,
         **per_channel_settings,
       )
