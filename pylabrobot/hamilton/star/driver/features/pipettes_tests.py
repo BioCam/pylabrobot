@@ -2289,11 +2289,11 @@ class TestEachTipsWaterClass(unittest.IsolatedAsyncioTestCase):
     await pipettes.dispense(wells, [50.0, 50.0], hamilton_liquid_classes=[pulled] * 2)
     self.assertIn("dm2 2", sent[1])
     self.assertEqual(self._field(sent[1], "po"), [50, 50])
-    # A class without one leaves the driver's defaults: 10 mm on the aspirate, off on the dispense.
+    # A class without one leaves the driver's default: off.
     await pipettes.aspirate(
       wells, [100.0, 100.0], hamilton_liquid_classes=[jet] * 2, liquid_heights=[3.0, 3.0]
     )
-    self.assertEqual(self._field(sent[2], "po"), [100, 100])
+    self.assertEqual(self._field(sent[2], "po"), [0, 0])
 
   async def test_the_liquid_type_picks_the_class_looked_up(self):
     from pylabrobot.hamilton.star.liquid_classes import get_star_liquid_class
@@ -3744,7 +3744,7 @@ class TestAspirateInOneMove(unittest.IsolatedAsyncioTestCase):
     assert self.fw.await_args is not None
     return self.fw.await_args.kwargs
 
-  async def test_defaults_are_legacys_but_the_second_section_is_off_and_the_fields_are_tenths(
+  async def test_defaults_are_legacys_but_the_second_section_and_pull_out_are_off_and_the_fields_are_tenths(
     self,
   ):
     await self.pipettes._aspirate_in_one_move(
@@ -3765,7 +3765,7 @@ class TestAspirateInOneMove(unittest.IsolatedAsyncioTestCase):
     self.assertEqual(
       (sent["minimum_traverse_height_start"], sent["minimum_z_end_position"]), (traverse, traverse)
     )
-    self.assertEqual(sent["pull_out_distance_transport_air"], [100, 100])
+    self.assertEqual(sent["pull_out_distance_transport_air"], [0, 0])
     self.assertEqual(
       (sent["second_section_height"], sent["second_section_ratio"]), ([0, 0], [0, 0])
     )

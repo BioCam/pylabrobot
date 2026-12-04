@@ -6094,7 +6094,7 @@ class Pipettes:
       settling_times: wait in the liquid. 0.0 when None.
       swap_speeds: speed of leaving the liquid. 100.0 when None.
       clot_detection_heights: how far a clot may hold the tip back. 0.0 when None.
-      pull_out_distances_transport_air: rise before drawing transport air. 10.0 when None.
+      pull_out_distances_transport_air: rise before drawing transport air. 0.0, off, when None.
       transport_air_volumes: air drawn after the liquid. 0.0 when None.
       limit_curve_indices: TADM limit curve, 0 for none. 0 when None.
       enforce_limit_curve_control: abort the plunger when pressure leaves the limit curve (`gj`).
@@ -6163,7 +6163,7 @@ class Pipettes:
     section_height = per_channel("second_section_heights", second_section_heights, 0.0)
     section_ratio = per_channel("second_section_ratios", second_section_ratios, 0.0)
     pull_out = per_channel(
-      "pull_out_distances_transport_air", pull_out_distances_transport_air, 10.0
+      "pull_out_distances_transport_air", pull_out_distances_transport_air, 0.0
     )
     limit_curve = per_channel("limit_curve_indices", limit_curve_indices, 0)
     mixes = per_channel("pre_mixes", pre_mixes, None)
@@ -6606,7 +6606,7 @@ class Pipettes:
       clot_detection_heights: how far a clot may hold the tip back, in mm. The class's, else 0.0,
         when None.
       pull_out_distances_transport_air: rise before drawing transport air, in mm, per container.
-        The class's, else 10.0, when None.
+        The class's, else 0.0, off, when None.
       transport_air_volumes: air drawn after the liquid, in uL. The class's, else 0.0, when None.
       limit_curve_indices: TADM limit curve, 0 for none, per container. 0 when None.
       enforce_limit_curve_control: abort the plunger when pressure leaves the limit curve (`gj`),
@@ -6716,7 +6716,7 @@ class Pipettes:
       "second_section_heights": per_container("second_section_heights", second_section_heights, n),
       "second_section_ratios": per_container("second_section_ratios", second_section_ratios, n),
       "pull_out_distances_transport_air": [
-        10.0 if rise is None else rise
+        0.0 if rise is None else rise
         for rise in by_class("pull_out_distances_transport_air", pull_out_distances_transport_air)
         or [None] * n
       ],
