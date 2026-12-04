@@ -5226,6 +5226,20 @@ class TestDispenseInSimulation(_SimulatedPlateWithWater):
     self.assertIn("dm2", sent[4])
     self.assertEqual(len(sent), 5)
 
+  async def test_a_negative_value_is_refused_before_anything_moves(self):
+    await self.pipettes.aspirate(self.wells[:1], piston_volumes=[30.0])
+    sent = self._record("")
+    for call, kwargs in (
+      (self.pipettes.dispense, {"settling_times": [-1.0]}),
+      (self.pipettes.dispense, {"blow_out_air_volumes": [-1.0]}),
+      (self.pipettes.aspirate, {"swap_speeds": [-1.0]}),
+    ):
+      with self.assertRaisesRegex(ValueError, "must not be negative"):
+        await call(self.wells[1:2], piston_volumes=[2.0], **kwargs)
+    # Only requests went out: the tip and piston reads every call starts with.
+    self.assertTrue(sent)
+    self.assertEqual([command for command in sent if command[2] not in "RQ"], [])
+
   async def test_piston_volumes_are_pushed_as_given_a_class_only_filling_the_rest(self):
     from pylabrobot.hamilton.star.liquid_classes.mapping import (
       StandardVolumeFilter_Water_DispenseSurface_Part as surface,

@@ -6725,6 +6725,12 @@ class Pipettes:
       "swap_speeds": by_class("swap_speeds", swap_speeds),
       "transport_air_volumes": by_class("transport_air_volumes", transport_air_volumes),
     }
+    # Refused before anything moves; immersion depths and mix positions may be negative.
+    for name, values in per_container_settings.items():
+      if name not in ("immersion_depths", "mix_positions_from_liquid_surface") and any(
+        value is not None and value < 0 for value in values or []
+      ):
+        raise ValueError(f"{name} must not be negative: {values}")
     # What each piston travels besides the liquid: blow-out air before it, transport air after.
     blow_out_air = per_container_settings["blow_out_air_volumes"] or [0.0] * n
     transport_air = per_container_settings["transport_air_volumes"] or [0.0] * n
@@ -7675,6 +7681,12 @@ class Pipettes:
       "settling_times": by_class("settling_times", settling_times),
       "swap_speeds": by_class("swap_speeds", swap_speeds),
     }
+    # Refused before anything moves; immersion depths and mix positions may be negative.
+    for name, values in per_container_settings.items():
+      if name not in ("immersion_depths", "mix_positions_from_liquid_surface") and any(
+        value is not None and value < 0 for value in values or []
+      ):
+        raise ValueError(f"{name} must not be negative: {values}")
     # The deprecated flags keep main's mode and stop-back until they go; a looked-up class beside
     # `empty` is no class for it, and dm4 ends at 0 whatever stop-back it carries.
     looked_up = volumes is not None and given_classes is None
