@@ -6667,7 +6667,7 @@ class Pipettes:
     searched = [
       job for job in range(n) if modes[job] in (self.LLDMode.CAPACITIVE, self.LLDMode.PRESSURE)
     ]
-    # With piston_volumes a class only carries the parameters; Prep and the 96 head still refuse it.
+    # With piston_volumes a class only carries the parameters; the 96 head still refuses it.
     check_volume_arguments(volumes, piston_volumes, None, "drawn")
 
     channel_of = self._get_channel_of_each_container(n, use_channels)
@@ -7578,7 +7578,7 @@ class Pipettes:
         )
     touched = [job for job in range(n) if modes[job] == self.LLDMode.ZTOUCH]
     searched = [job for job in range(n) if modes[job] == self.LLDMode.CAPACITIVE]
-    # With piston_volumes a class only carries the parameters; Prep and the 96 head still refuse it.
+    # With piston_volumes a class only carries the parameters; the 96 head still refuses it.
     check_volume_arguments(volumes, piston_volumes, None, "pushed out")
 
     channel_of = self._get_channel_of_each_container(n, use_channels)

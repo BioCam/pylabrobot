@@ -398,10 +398,6 @@ def test_aspirate_takes_volumes_by_a_liquid_class_or_piston_volumes_as_given():
     for kwargs, match in (
       ({}, "not both and not neither"),
       ({"volumes": [5.0], "piston_volumes": [5.0]}, "not both and not neither"),
-      (
-        {"piston_volumes": [5.0], "hamilton_liquid_classes": [None]},
-        "a liquid class would correct them",
-      ),
       ({"volumes": [5.0]}, "no liquid class is known for channel 0"),
     ):
       with pytest.raises(ValueError, match=match):
@@ -410,6 +406,21 @@ def test_aspirate_takes_volumes_by_a_liquid_class_or_piston_volumes_as_given():
     await p.pipettes.aspirate([well], piston_volumes=[5.0], use_channels=[0], liquid_heights=[2.0])
     entry = next(c for c in sent if isinstance(c, _ASPIRATE_COMMANDS)).aspirate_parameters[0]
     assert entry.common.liquid_volume == pytest.approx(5.0)
+    # A class beside piston_volumes does not correct them: it only fills the other parameters.
+    water = get_star_liquid_class(1000.0, False, True, False, Liquid.WATER, True, False)
+    assert water is not None
+    carrier = HamiltonLiquidClass(**{**water.serialize(), "aspiration_flow_rate": 11.0})
+    sent.clear()
+    await p.pipettes.aspirate(
+      [well],
+      piston_volumes=[5.0],
+      hamilton_liquid_classes=[carrier],
+      use_channels=[0],
+      liquid_heights=[2.0],
+    )
+    entry = next(c for c in sent if isinstance(c, _ASPIRATE_COMMANDS)).aspirate_parameters[0]
+    assert entry.common.liquid_volume == pytest.approx(5.0)
+    assert entry.common.liquid_speed == pytest.approx(11.0)
     await p.stop()
 
   _run(_t())

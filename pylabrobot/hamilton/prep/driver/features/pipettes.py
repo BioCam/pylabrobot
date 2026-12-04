@@ -6626,8 +6626,8 @@ class Pipettes:
         channel's tip, water, `jet` and `blow_out` when None.
       jet: whether the later dispense is a jet, for the lookup only. False when None.
       blow_out: whether the later dispense blows out, for the lookup only. False when None.
-      piston_volumes: how much each piston draws, in uL, per container, as given, with no liquid
-        class. One of this and `volumes`.
+      piston_volumes: how much each piston draws, in uL, per container, as given; a class given
+        beside only fills the other parameters. One of this and `volumes`.
       search_speed: of the driver's own search, liquid or floor, in mm/s.
       approach_speed: down to that search's start, in mm/s: `well_search_start_clearance` over a
         well's top or `search_start_clearance` over any other's for the liquid, the top for the
@@ -6702,7 +6702,8 @@ class Pipettes:
     containers = list(containers)
     n = len(containers)
     use_channels = use_channels if use_channels is not None else list(range(n))
-    check_volume_arguments(volumes, piston_volumes, hamilton_liquid_classes, "drawn")
+    # With piston_volumes a class only carries the parameters.
+    check_volume_arguments(volumes, piston_volumes, None, "drawn")
     if not containers:
       raise ValueError("no containers to aspirate from")
     if n > self.num_channels:
@@ -7178,8 +7179,8 @@ class Pipettes:
       jet: whether each dispense is a jet, for the lookup only: the Prep sends no dispensing mode.
         False when None.
       blow_out: whether each dispense blows out, for the lookup only. False when None.
-      piston_volumes: how much each piston pushes out, in uL, per container, as given, with no
-        liquid class. One of this and `volumes`.
+      piston_volumes: how much each piston pushes out, in uL, per container, as given; a class
+        given beside only fills the other parameters. One of this and `volumes`.
       search_speed: of the driver's own search, liquid or floor, in mm/s.
       approach_speed: down to that search's start, in mm/s: `well_search_start_clearance` over a
         well's top or `search_start_clearance` over any other's for the liquid, the top for the
@@ -7252,7 +7253,8 @@ class Pipettes:
     containers = list(containers)
     n = len(containers)
     use_channels = use_channels if use_channels is not None else list(range(n))
-    check_volume_arguments(volumes, piston_volumes, hamilton_liquid_classes, "pushed out")
+    # With piston_volumes a class only carries the parameters.
+    check_volume_arguments(volumes, piston_volumes, None, "pushed out")
     if blow_out_air_volumes is not None and any(v for v in blow_out_air_volumes):
       raise ValueError(
         "the dispense sends out all the tip holds; set blow-out air on aspirate, "
