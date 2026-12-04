@@ -1,11 +1,15 @@
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from pylabrobot.serializer import SerializableMixin
 from pylabrobot.utils.interpolation import interpolate_1d
 
 
 class HamiltonLiquidClass(SerializableMixin):
-  """A Hamilton liquid class."""
+  """A Hamilton liquid class.
+
+  `aspiration_pull_out_distance` and `dispense_pull_out_distance` are the rise before drawing
+  transport air, in mm; None leaves the driver's default.
+  """
 
   def __init__(
     self,
@@ -27,6 +31,8 @@ class HamiltonLiquidClass(SerializableMixin):
     dispense_settling_time: float,
     dispense_stop_flow_rate: float,
     dispense_stop_back_volume: float,
+    aspiration_pull_out_distance: Optional[float] = None,
+    dispense_pull_out_distance: Optional[float] = None,
   ):
     self.curve = curve
 
@@ -38,6 +44,7 @@ class HamiltonLiquidClass(SerializableMixin):
     self.aspiration_settling_time = aspiration_settling_time
     self.aspiration_over_aspirate_volume = aspiration_over_aspirate_volume
     self.aspiration_clot_retract_height = aspiration_clot_retract_height
+    self.aspiration_pull_out_distance = aspiration_pull_out_distance
 
     self.dispense_mode = dispense_mode
     self.dispense_flow_rate = dispense_flow_rate
@@ -48,6 +55,7 @@ class HamiltonLiquidClass(SerializableMixin):
     self.dispense_settling_time = dispense_settling_time
     self.dispense_stop_flow_rate = dispense_stop_flow_rate
     self.dispense_stop_back_volume = dispense_stop_back_volume
+    self.dispense_pull_out_distance = dispense_pull_out_distance
 
   def compute_corrected_volume(self, target_volume: float) -> float:
     """Compute the piston displacement volume needed to achieve a desired liquid volume.
@@ -95,6 +103,7 @@ class HamiltonLiquidClass(SerializableMixin):
       "aspiration_settling_time": self.aspiration_settling_time,
       "aspiration_over_aspirate_volume": self.aspiration_over_aspirate_volume,
       "aspiration_clot_retract_height": self.aspiration_clot_retract_height,
+      "aspiration_pull_out_distance": self.aspiration_pull_out_distance,
       "dispense_mode": self.dispense_mode,
       "dispense_flow_rate": self.dispense_flow_rate,
       "dispense_mix_flow_rate": self.dispense_mix_flow_rate,
@@ -104,4 +113,5 @@ class HamiltonLiquidClass(SerializableMixin):
       "dispense_settling_time": self.dispense_settling_time,
       "dispense_stop_flow_rate": self.dispense_stop_flow_rate,
       "dispense_stop_back_volume": self.dispense_stop_back_volume,
+      "dispense_pull_out_distance": self.dispense_pull_out_distance,
     }

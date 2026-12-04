@@ -63,6 +63,11 @@ def test_from_class_takes_what_is_given_else_the_class_else_none():
   assert from_class("flow_rates", None, 1, None, DISPENSE_CLASS_ATTRIBUTES) is None
   assert from_class("flow_rates", [None], 1, [hlc], ASPIRATE_CLASS_ATTRIBUTES) == [1.0]
   assert from_class("flow_rates", [None], 1, None, ASPIRATE_CLASS_ATTRIBUTES) == [None]
+  name = "pull_out_distances_transport_air"
+  assert from_class(name, None, 1, [hlc], DISPENSE_CLASS_ATTRIBUTES) == [None]
+  pulled = _hlc(aspiration_pull_out_distance=3.0, dispense_pull_out_distance=5.0)
+  assert from_class(name, None, 1, [pulled], ASPIRATE_CLASS_ATTRIBUTES) == [3.0]
+  assert from_class(name, None, 1, [pulled], DISPENSE_CLASS_ATTRIBUTES) == [5.0]
   with pytest.raises(ValueError, match="one entry per container"):
     from_class("flow_rates", [1.0, 2.0], 1, [hlc], ASPIRATE_CLASS_ATTRIBUTES)
 
@@ -99,6 +104,25 @@ def test_get_volumes_and_classes_looks_up_corrects_and_rounds():
     [5.0],
     None,
   )
+  get_volumes_and_classes(
+    [well], [0], [_tip()], [100.0], None, None, [True], [False], [Liquid.DMSO], lookup=lookup
+  )
+  assert keys[1]["liquid"] == Liquid.DMSO
+  # A liquid type picks the class looked up: beside piston volumes or a class it would pick none.
+  for pistons, classes in ((None, [hlc]), ([5.0], None)):
+    with pytest.raises(ValueError, match="nothing is looked up"):
+      get_volumes_and_classes(
+        [well],
+        [0],
+        [_tip()],
+        None if pistons else [5.0],
+        pistons,
+        classes,
+        [True],
+        [False],
+        [Liquid.DMSO],
+        lookup=lookup,
+      )
   with pytest.raises(ValueError, match="no liquid class is known for channel 1's tip on w"):
     get_volumes_and_classes(
       [well], [1], [_tip()], [1.0], None, None, [False], [False], lookup=lambda **kw: None

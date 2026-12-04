@@ -67,6 +67,7 @@ from pylabrobot.resources.container import Container
 from pylabrobot.resources.coordinate import Coordinate
 from pylabrobot.resources.errors import HasTipError, NoTipError
 from pylabrobot.resources.hamilton.tip_creators import HamiltonTip, TipDropMethod, TipPickupMethod
+from pylabrobot.resources.liquid import Liquid
 from pylabrobot.resources.n_channel_pipettes import NChannelPipette, TipMountingShaft
 from pylabrobot.resources.resource import Resource
 from pylabrobot.resources.tip import Tip
@@ -6086,9 +6087,10 @@ class Pipettes:
       mix_positions_from_liquid_surface: mixing depth under the surface. 0.0 when None.
       flow_rates: 100.0 when None.
       surface_following_distances: how far each tip follows the sinking surface. 0.0 when None.
-      second_section_heights: height of each container's narrower lower section above
-        `minimum_allowed_z_position_during`, for the surface following. 3.2 when None.
-      second_section_ratios: that section's bottom to top ratio, in tenths. 618.0 when None.
+      second_section_heights: the firmware's second-section height (`zu`), in mm. 0.0, off, when
+        None.
+      second_section_ratios: the firmware's second-section ratio (`zr`), sent times 10. 0.0, off,
+        when None.
       settling_times: wait in the liquid. 0.0 when None.
       swap_speeds: speed of leaving the liquid. 100.0 when None.
       clot_detection_heights: how far a clot may hold the tip back. 0.0 when None.
@@ -6158,8 +6160,8 @@ class Pipettes:
     mix_position = per_channel(
       "mix_positions_from_liquid_surface", mix_positions_from_liquid_surface, 0.0
     )
-    section_height = per_channel("second_section_heights", second_section_heights, 3.2)
-    section_ratio = per_channel("second_section_ratios", second_section_ratios, 618.0)
+    section_height = per_channel("second_section_heights", second_section_heights, 0.0)
+    section_ratio = per_channel("second_section_ratios", second_section_ratios, 0.0)
     pull_out = per_channel(
       "pull_out_distances_transport_air", pull_out_distances_transport_air, 10.0
     )
@@ -6504,6 +6506,7 @@ class Pipettes:
     flow_rates: Optional[Sequence[float]] = None,
     *,
     hamilton_liquid_classes: Optional[Sequence[HamiltonLiquidClass]] = None,
+    liquid_types: Optional[Sequence[Liquid]] = None,
     jet: Optional[Sequence[bool]] = None,
     blow_out: Optional[Sequence[bool]] = None,
     piston_volumes: Optional[Sequence[float]] = None,
@@ -6566,8 +6569,10 @@ class Pipettes:
         container. OFF goes to the surface as given. DUAL refuses. OFF when None; CAPACITIVE under
         `auto_surface_following`.
       flow_rates: in uL/s. The class's, else 100.0, when None.
-      hamilton_liquid_classes: one per container. Looked up for the channel's tip, water, `jet`
-        and `blow_out` when None.
+      hamilton_liquid_classes: one per container. Looked up for the channel's tip,
+        `liquid_types`, `jet` and `blow_out` when None.
+      liquid_types: the liquid in each container, for the class looked up with `volumes`. Water
+        when None.
       jet: whether the later dispense is a jet, for the lookup. False when None.
       blow_out: whether the later dispense blows out, for the lookup. False when None.
       piston_volumes: what each piston draws, in uL, as given. One of this and `volumes`.
@@ -6592,15 +6597,16 @@ class Pipettes:
       auto_surface_following: follow by how far each batch's draw lowers the surface found, or the
         one at `liquid_heights` under OFF; never below the floor, so nothing under ZTOUCH. Refused
         beside a distance.
-      second_section_heights: height of each container's narrower lower section, in mm. 3.2 when
+      second_section_heights: the firmware's second-section height (`zu`), in mm. 0.0, off, when
         None.
-      second_section_ratios: that section's bottom to top ratio, in tenths. 618.0 when None.
+      second_section_ratios: the firmware's second-section ratio (`zr`), sent times 10. 0.0, off,
+        when None.
       settling_times: wait in the liquid, in s. The class's, else 0.0, when None.
       swap_speeds: speed of leaving the liquid, in mm/s. The class's, else 100.0, when None.
       clot_detection_heights: how far a clot may hold the tip back, in mm. The class's, else 0.0,
         when None.
       pull_out_distances_transport_air: rise before drawing transport air, in mm, per container.
-        10.0 when None.
+        The class's, else 10.0, when None.
       transport_air_volumes: air drawn after the liquid, in uL. The class's, else 0.0, when None.
       limit_curve_indices: TADM limit curve, 0 for none, per container. 0 when None.
       enforce_limit_curve_control: abort the plunger when pressure leaves the limit curve (`gj`),
@@ -6619,10 +6625,10 @@ class Pipettes:
 
     Raises:
       ValueError: An argument out of range, lists that do not match, both or neither of `volumes`
-        and `piston_volumes`, a class beside `piston_volumes`, no class for a channel's tip, a
-        liquid height beside an LLD mode, a piston or a tip without room for its draws from where
-        it stands, or auto surface following beside a distance, under OFF without a liquid height,
-        or over a surface outside the container's height-volume data.
+        and `piston_volumes`, no class for a channel's tip, a liquid height beside an LLD mode, a
+        piston or a tip without room for its draws from where it stands, or auto surface following
+        beside a distance, under OFF without a liquid height, or over a surface outside the
+        container's height-volume data.
       RuntimeError: A channel without a tip, or without the firmware a ZTOUCH needs, no deck, a
         container without height-volume functions under CAPACITIVE, PRESSURE or auto surface
         following, no liquid found where the channels searched, a surface found more than 1 mm
@@ -6661,7 +6667,8 @@ class Pipettes:
     searched = [
       job for job in range(n) if modes[job] in (self.LLDMode.CAPACITIVE, self.LLDMode.PRESSURE)
     ]
-    check_volume_arguments(volumes, piston_volumes, hamilton_liquid_classes, "drawn")
+    # With piston_volumes a class only carries the parameters; Prep and the 96 head still refuse it.
+    check_volume_arguments(volumes, piston_volumes, None, "drawn")
 
     channel_of = self._get_channel_of_each_container(n, use_channels)
     presence, tips = await self._check_channels_before_pipetting(
@@ -6684,6 +6691,7 @@ class Pipettes:
       hamilton_liquid_classes,
       jets,
       blow_outs,
+      liquid_types,
     )
     heights = per_container("liquid_heights", liquid_heights, n) or [None] * n
     mixes = per_container("pre_mixes", pre_mixes, n) or [None] * n
@@ -6707,9 +6715,11 @@ class Pipettes:
       ),
       "second_section_heights": per_container("second_section_heights", second_section_heights, n),
       "second_section_ratios": per_container("second_section_ratios", second_section_ratios, n),
-      "pull_out_distances_transport_air": per_container(
-        "pull_out_distances_transport_air", pull_out_distances_transport_air, n
-      ),
+      "pull_out_distances_transport_air": [
+        10.0 if rise is None else rise
+        for rise in by_class("pull_out_distances_transport_air", pull_out_distances_transport_air)
+        or [None] * n
+      ],
       "limit_curve_indices": per_container("limit_curve_indices", limit_curve_indices, n),
       "settling_times": by_class("settling_times", settling_times),
       "swap_speeds": by_class("swap_speeds", swap_speeds),
@@ -7093,15 +7103,16 @@ class Pipettes:
       cut_off_speeds: the flow the dispense ends at. 5.0 when None.
       stop_back_volumes: drawn back after the dispense. 0.0 when None.
       surface_following_distances: how far each tip follows the rising surface. 0.0 when None.
-      second_section_heights: height of each container's narrower lower section above
-        `minimum_allowed_z_position_during`, for the surface following. 3.2 when None.
-      second_section_ratios: that section's bottom to top ratio, in tenths. 618.0 when None.
+      second_section_heights: the firmware's second-section height (`zu`), in mm. 0.0, off, when
+        None.
+      second_section_ratios: the firmware's second-section ratio (`zr`), sent times 10. 0.0, off,
+        when None.
       blow_out_air_volumes: air pushed out after the liquid, in a blow-out mode. 0.0 when None.
       post_mixes: a `Mix` per channel, mixed after the dispense, None for no mixing.
       mix_positions_from_liquid_surface: mixing depth under the surface. 0.0 when None.
       settling_times: wait after the dispense. 0.0 when None.
       swap_speeds: speed of leaving the liquid. 10.0 when None.
-      pull_out_distances_transport_air: rise before drawing transport air. 10.0 when None.
+      pull_out_distances_transport_air: rise before drawing transport air. 0.0, off, when None.
       limit_curve_indices: TADM limit curve, 0 for none. 0 when None.
       enforce_limit_curve_control: abort the plunger when pressure leaves the limit curve (`gj`).
       storage_level: which curves the TADM FIFO keeps (`gk`).
@@ -7173,10 +7184,10 @@ class Pipettes:
     mix_position = per_channel(
       "mix_positions_from_liquid_surface", mix_positions_from_liquid_surface, 0.0
     )
-    section_height = per_channel("second_section_heights", second_section_heights, 3.2)
-    section_ratio = per_channel("second_section_ratios", second_section_ratios, 618.0)
+    section_height = per_channel("second_section_heights", second_section_heights, 0.0)
+    section_ratio = per_channel("second_section_ratios", second_section_ratios, 0.0)
     pull_out = per_channel(
-      "pull_out_distances_transport_air", pull_out_distances_transport_air, 10.0
+      "pull_out_distances_transport_air", pull_out_distances_transport_air, 0.0
     )
     limit_curve = per_channel("limit_curve_indices", limit_curve_indices, 0)
     mixes = per_channel("post_mixes", post_mixes, None)
@@ -7363,6 +7374,7 @@ class Pipettes:
     flow_rates: Optional[Sequence[float]] = None,
     *,
     hamilton_liquid_classes: Optional[Sequence[HamiltonLiquidClass]] = None,
+    liquid_types: Optional[Sequence[Liquid]] = None,
     jets: Optional[Sequence[bool]] = None,
     empty: Optional[Sequence[bool]] = None,
     piston_volumes: Optional[Sequence[float]] = None,
@@ -7406,11 +7418,13 @@ class Pipettes:
     dispenses `ztouch_dispense_height_above_bottom` above it; PRESSURE
     and DUAL are for aspirating. A dispense past what a tip holds goes ahead and pushes air,
     with a warning. `volumes` with a liquid class, which corrects the piston volume and fills
-    what is not given, or `piston_volumes` as given; `jets`, `blow_out_air_volumes` and `empty`
-    pick the firmware's mode, a blow-out mode where the air, given or from a given class, is over
-    0. The tracker books what moved per batch, before its command, committed on success; it never
-    places a tip. Keyword arguments in the order the dispense runs; per-container lists in the
-    containers' order.
+    what is not given, or `piston_volumes` as given, a class then only filling what is not given.
+    The mode follows what is given, or a given class: `empty` empties the tip; blow-out air over 0
+    pushes the air out after the liquid; a settling time or pull-out distance over 0, or a
+    post-mix, dispenses at the surface; with neither, it is a jet. A class looked up is the one for
+    that mode. The tracker books what moved per batch, before its command, committed on success;
+    it never places a tip. Keyword arguments in the order the dispense runs; per-container lists in
+    the containers' order.
 
     Args:
       containers: any number.
@@ -7425,9 +7439,14 @@ class Pipettes:
         container. OFF goes to the height given. PRESSURE and DUAL refuse. OFF when None;
         CAPACITIVE under `auto_surface_following`.
       flow_rates: in uL/s. The class's, else 120.0, when None.
-      hamilton_liquid_classes: one per container. Looked up for the channel's tip, water, `jets`
-        and `blow_out` when None.
-      jets: whether each dispense is a jet from above the liquid. False when None: at the surface.
+      hamilton_liquid_classes: one per container. Looked up for the channel's tip,
+        `liquid_types` and the mode the values pick when None; a given class's values pick the mode,
+        not its name.
+      liquid_types: the liquid in each container, for the class looked up with `volumes`. Water
+        when None.
+      jets: deprecated; the mode now follows `settling_times`, `pull_out_distances_transport_air`
+        and `post_mixes`. Until removed, True still sends a jet mode and False a surface mode,
+        whatever those are, warning when True overrides them.
       empty: whether the tip is emptied where it stands, air and all; the model then books what
         the tip holds. False when None.
       piston_volumes: what each piston pushes out, in uL, as given. One of this and `volumes`.
@@ -7448,19 +7467,23 @@ class Pipettes:
       auto_surface_following: follow by how far each batch's dispense raises the surface found, or
         the one at `liquid_heights` under OFF; never above the top. Refused beside a distance. An
         empty container has no surface to find: give OFF and `liquid_heights` there.
-      second_section_heights: height of each container's narrower lower section, in mm. 3.2 when
+      second_section_heights: the firmware's second-section height (`zu`), in mm. 0.0, off, when
         None.
-      second_section_ratios: that section's bottom to top ratio, in tenths. 618.0 when None.
+      second_section_ratios: the firmware's second-section ratio (`zr`), sent times 10. 0.0, off,
+        when None.
       blow_out_air_volumes: air pushed out after the liquid, in uL; over 0, given or from a given
         class, is a blow-out mode. The class's, else 0.0, when None.
-      post_mixes: a `Mix` per container, mixed after the dispense, None for no mixing. Its auto
-        surface following needs a surface, as the call's.
+      post_mixes: a `Mix` per container, mixed after the dispense, None for no mixing. A mix picks
+        a surface mode. Its auto surface following needs a surface, as the call's.
       mix_positions_from_liquid_surface: mixing depth under the surface, in mm, per container. 0.0
         when None.
-      settling_times: wait after the dispense, in s. The class's, else 0.0, when None.
-      swap_speeds: speed of leaving the liquid, in mm/s. The class's, else 10.0, when None.
-      pull_out_distances_transport_air: rise before drawing transport air, in mm, per container.
-        10.0 when None.
+      settling_times: wait after the dispense, in s. Over 0 picks a surface mode, given or from a
+        given class. The class's, else 0.0, when None.
+      swap_speeds: speed of leaving the liquid, in mm/s, in a surface mode. The class's, else
+        10.0, when None.
+      pull_out_distances_transport_air: slow rise at swap speed before drawing transport air, in
+        mm, per container. Over 0 picks a surface mode, given or from a given class. The class's,
+        else 0.0, off, when None.
       limit_curve_indices: TADM limit curve, 0 for none, per container. 0 when None.
       enforce_limit_curve_control: abort the plunger when pressure leaves the limit curve (`gj`),
         for the whole command. A curve is stored only with it on.
@@ -7480,11 +7503,13 @@ class Pipettes:
 
     Raises:
       ValueError: An argument out of range, lists that do not match, both or neither of `volumes`
-        and `piston_volumes`, a class beside `piston_volumes`, no class for a channel's tip, a
-        liquid height beside an LLD mode, a pressure or dual LLD mode, a piston pushed past its
-        bottom limit, a container without room for them, auto surface following beside a
-        distance, under OFF without a liquid height, or over a surface outside the container's
-        height-volume data, or `blow_out` contradicting `blow_out_air_volumes`.
+        and `piston_volumes`, no class for a channel's tip, a liquid height beside an LLD mode, a
+        pressure or dual LLD mode, a piston pushed past its bottom limit, a container without room
+        for them, auto surface following beside a distance, under OFF without a liquid height, or
+        over a surface outside the container's height-volume data, `blow_out` contradicting
+        `blow_out_air_volumes`, a stop-back, given or from a class, beside blow-out air, a
+        settling time, a pull-out distance, a post-mix or `empty` (not where the deprecated `jets`
+        or `blow_out` set the mode), or blow-out air or a post-mix beside `empty`.
       RuntimeError: A channel without a tip, or without the firmware a ZTOUCH needs, no deck, a
         container without height-volume functions under CAPACITIVE or auto surface following, no
         liquid found where the channels searched, a surface found more than 1 mm above its
@@ -7497,8 +7522,18 @@ class Pipettes:
       )
       if offsets is None:
         offsets = resource_offsets
+    if jets is not None:
+      warnings.warn(
+        "`jets` is deprecated: a settling time or pull-out distance over 0 now picks a surface mode.",
+        DeprecationWarning,
+        stacklevel=2,
+      )
     if jet is not None:
-      warnings.warn("`jet` is deprecated, use `jets`.", DeprecationWarning, stacklevel=2)
+      warnings.warn(
+        "`jet` is deprecated: a settling time or pull-out distance over 0 now picks a surface mode.",
+        DeprecationWarning,
+        stacklevel=2,
+      )
       if jets is None:
         jets = jet
     if blow_out is not None:
@@ -7543,7 +7578,8 @@ class Pipettes:
         )
     touched = [job for job in range(n) if modes[job] == self.LLDMode.ZTOUCH]
     searched = [job for job in range(n) if modes[job] == self.LLDMode.CAPACITIVE]
-    check_volume_arguments(volumes, piston_volumes, hamilton_liquid_classes, "pushed out")
+    # With piston_volumes a class only carries the parameters; Prep and the 96 head still refuse it.
+    check_volume_arguments(volumes, piston_volumes, None, "pushed out")
 
     channel_of = self._get_channel_of_each_container(n, use_channels)
     presence, tips = await self._check_channels_before_pipetting(channel_of, touched, "a dispense")
@@ -7553,8 +7589,41 @@ class Pipettes:
         sorted({channel_of[job] for job in touched}),
         [containers[job].name for job in touched],
       )
-    jets = per_container("jets", jets, n) or [False] * n
+    given_jets = per_container("jets", jets, n)
     empties = per_container("empty", empty, n) or [False] * n
+    mixes = per_container("post_mixes", post_mixes, n) or [None] * n
+    given_classes = per_container("hamilton_liquid_classes", hamilton_liquid_classes, n)
+
+    # The mode follows what is given, or a given class, before any class is looked up for it;
+    # the deprecated `blow_out` and `jets` still decide.
+    def deciding(name: str, given: Optional[Sequence[float]]) -> List[float]:
+      values = from_class(name, given, n, given_classes, DISPENSE_CLASS_ATTRIBUTES)
+      return [v or 0.0 for v in values or [None] * n]
+
+    blow_outs = blow_out or [
+      air > 0 for air in deciding("blow_out_air_volumes", blow_out_air_volumes)
+    ]
+    pull_outs = deciding("pull_out_distances_transport_air", pull_out_distances_transport_air)
+    opted_in = [
+      wait > 0 or rise > 0 or mix is not None
+      for wait, rise, mix in zip(deciding("settling_times", settling_times), pull_outs, mixes)
+    ]
+    at_surface = [not jet for jet in given_jets] if given_jets is not None else opted_in
+    for job in range(n):
+      if given_jets is not None and given_jets[job] and opted_in[job]:
+        warnings.warn(
+          f"jets=True for {containers[job].name} sends a jet mode: its settling time, pull-out "
+          "distance and post-mix do not run",
+          stacklevel=2,
+        )
+      if empties[job] and blow_outs[job]:
+        flag = blow_out is not None and blow_out[job]
+        raise ValueError(
+          f"{containers[job].name} is emptied, which pushes out everything: "
+          + ("no blow_out=True" if flag else "no blow-out air")
+        )
+      if empties[job] and mixes[job] is not None:
+        raise ValueError(f"{containers[job].name} is emptied, which does not mix: no post_mixes")
     liquid, pushed, classes = get_volumes_and_classes(
       containers,
       channel_of,
@@ -7562,13 +7631,13 @@ class Pipettes:
       volumes,
       piston_volumes,
       hamilton_liquid_classes,
-      jets,
-      blow_out or [False] * n,
+      [not surface for surface in at_surface],
+      blow_outs,
+      liquid_types,
     )
     # An empty pushes out whatever the tip holds: that is what moves, whatever volume was asked.
     liquid = [tips[job].tracker.volume if empties[job] else liquid[job] for job in range(n)]
     heights = per_container("liquid_heights", liquid_heights, n) or [None] * n
-    mixes = per_container("post_mixes", post_mixes, n) or [None] * n
 
     def by_class(name: str, given: Optional[Sequence[Any]]) -> Optional[List[Any]]:
       """What is given, else what the liquid classes say, else nothing: legacy's own defaults."""
@@ -7590,23 +7659,38 @@ class Pipettes:
       ),
       "second_section_heights": per_container("second_section_heights", second_section_heights, n),
       "second_section_ratios": per_container("second_section_ratios", second_section_ratios, n),
-      "pull_out_distances_transport_air": per_container(
-        "pull_out_distances_transport_air", pull_out_distances_transport_air, n
-      ),
+      "pull_out_distances_transport_air": [
+        0.0 if rise is None else rise
+        for rise in by_class("pull_out_distances_transport_air", pull_out_distances_transport_air)
+        or [None] * n
+      ],
       "limit_curve_indices": per_container("limit_curve_indices", limit_curve_indices, n),
       "settling_times": by_class("settling_times", settling_times),
       "swap_speeds": by_class("swap_speeds", swap_speeds),
     }
+    # The deprecated flags keep main's mode and stop-back until they go; a looked-up class beside
+    # `empty` is no class for it, and dm4 ends at 0 whatever stop-back it carries.
+    looked_up = volumes is not None and given_classes is None
+    for job, stop_back in enumerate(per_container_settings["stop_back_volumes"] or [None] * n):
+      if empties[job] and looked_up and stop_back_volumes is None:
+        continue
+      from_values = (blow_outs[job] and blow_out is None) or (
+        at_surface[job] and given_jets is None
+      )
+      if (stop_back or 0.0) > 0 and (from_values or empties[job]):
+        raise ValueError(
+          f"stop_back_volumes={stop_back} for {containers[job].name}, given or from its class: a "
+          "stop-back runs only without blow-out air, a settling time, a pull-out distance, a "
+          "post-mix or empty; give stop_back_volumes=[0.0]"
+        )
     # Each piston pushes out its tip's transport air, the liquid and, in a blow-out mode, the air;
     # then draws this dispense's transport air, after an empty too. The stop-back leaves it there.
     transport_air = per_container_settings["transport_air_volumes"] or [0.0] * n
     blow_out_air = per_container_settings["blow_out_air_volumes"] or [0.0] * n
-    # Air after the liquid, given or from a given class, is a blow-out mode; a looked-up class's
-    # air leaves the mode as it was, and a deprecated `blow_out` still decides.
-    deciding_air = blow_out_air if hamilton_liquid_classes is not None else blow_out_air_volumes
-    blow_outs = blow_out or [(air or 0.0) > 0 for air in deciding_air or [None] * n]
+
     dispensing_modes = [
-      self._get_dispensing_mode(jets[job], blow_outs[job], empties[job]) for job in range(n)
+      self._get_dispensing_mode(not at_surface[job], blow_outs[job], empties[job])
+      for job in range(n)
     ]
     # From where it stands, each piston has to have the travel for its dispenses, and each
     # container the room for them, cycle by cycle.
@@ -7765,7 +7849,7 @@ class Pipettes:
         [searches[job] for job in jobs],
         [sent_floors[job] for job in jobs],
         [pushed[job] for job in jobs],
-        jets=[jets[job] for job in jobs],
+        jets=[not at_surface[job] for job in jobs],
         blow_outs=[blow_outs[job] for job in jobs],
         empties=[empties[job] for job in jobs],
         side_touch_off_distance=side_touch_off_distance,

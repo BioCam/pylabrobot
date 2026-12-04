@@ -19,7 +19,7 @@ from pylabrobot.resources.tip import Tip
 LiquidClassLookup = Callable[..., Optional[HamiltonLiquidClass]]
 
 # What an aspirate argument takes from a class when it is not given.
-ASPIRATE_CLASS_ATTRIBUTES: Dict[str, Callable[[HamiltonLiquidClass], float]] = {
+ASPIRATE_CLASS_ATTRIBUTES: Dict[str, Callable[[HamiltonLiquidClass], Optional[float]]] = {
   "flow_rates": lambda hlc: hlc.aspiration_flow_rate,
   "clot_detection_heights": lambda hlc: hlc.aspiration_clot_retract_height,
   "blow_out_air_volumes": lambda hlc: hlc.aspiration_blow_out_volume,
@@ -27,10 +27,11 @@ ASPIRATE_CLASS_ATTRIBUTES: Dict[str, Callable[[HamiltonLiquidClass], float]] = {
   "settling_times": lambda hlc: hlc.aspiration_settling_time,
   "swap_speeds": lambda hlc: hlc.aspiration_swap_speed,
   "transport_air_volumes": lambda hlc: hlc.aspiration_air_transport_volume,
+  "pull_out_distances_transport_air": lambda hlc: hlc.aspiration_pull_out_distance,
 }
 
 # What a dispense argument takes from a class when it is not given.
-DISPENSE_CLASS_ATTRIBUTES: Dict[str, Callable[[HamiltonLiquidClass], float]] = {
+DISPENSE_CLASS_ATTRIBUTES: Dict[str, Callable[[HamiltonLiquidClass], Optional[float]]] = {
   "flow_rates": lambda hlc: hlc.dispense_flow_rate,
   "transport_air_volumes": lambda hlc: hlc.dispense_air_transport_volume,
   "cut_off_speeds": lambda hlc: hlc.dispense_stop_flow_rate,
@@ -38,6 +39,7 @@ DISPENSE_CLASS_ATTRIBUTES: Dict[str, Callable[[HamiltonLiquidClass], float]] = {
   "blow_out_air_volumes": lambda hlc: hlc.dispense_blow_out_volume,
   "settling_times": lambda hlc: hlc.dispense_settling_time,
   "swap_speeds": lambda hlc: hlc.dispense_swap_speed,
+  "pull_out_distances_transport_air": lambda hlc: hlc.dispense_pull_out_distance,
 }
 
 
@@ -87,6 +89,7 @@ def get_volumes_and_classes(
   hamilton_liquid_classes: Optional[Sequence[HamiltonLiquidClass]],
   jets: Sequence[bool],
   blow_outs: Sequence[bool],
+  liquid_types: Optional[Sequence[Liquid]] = None,
   lookup: LiquidClassLookup = get_star_liquid_class,
 ) -> Tuple[List[float], List[float], Optional[List[HamiltonLiquidClass]]]:
   """The liquid asked per container, the piston volume that moves it, and the classes used.
@@ -97,24 +100,37 @@ def get_volumes_and_classes(
     tips: per job, the tip on its channel.
     volumes: liquid per container, corrected by a class; or None.
     piston_volumes: piston travel per container, as given, the liquid counting the same; or None.
-    hamilton_liquid_classes: one per container; looked up for the tip, water, `jets` and
+    hamilton_liquid_classes: one per container; looked up for the tip, `liquid_types`, `jets` and
       `blow_outs` when None.
     jets: per job, for the lookup.
     blow_outs: per job, for the lookup.
+    liquid_types: per job, for the lookup. Water when None.
     lookup: finds a class, with `get_star_liquid_class`'s keywords.
 
   Returns:
-    The liquid per job, the piston volume per job, rounded to 0.01 uL, and the classes, None
-    with `piston_volumes`.
+    The liquid per job, the piston volume per job, rounded to 0.01 uL, and the classes; with
+    `piston_volumes` the ones given, which only carry the parameters, or None.
 
   Raises:
-    ValueError: Lists not one per container, or no class known for a channel's tip.
+    ValueError: Lists not one per container, no class known for a channel's tip, or
+      `liquid_types` where nothing is looked up.
   """
   n = len(containers)
+  kinds = per_container("liquid_types", liquid_types, n)
+  if kinds is not None and (volumes is None or hamilton_liquid_classes is not None):
+    raise ValueError(
+      "liquid_types pick the liquid class looked up for volumes; with piston_volumes or "
+      "hamilton_liquid_classes nothing is looked up"
+    )
+  kinds = kinds or [Liquid.WATER] * n
   if volumes is None:
     assert piston_volumes is not None
     piston = per_container("piston_volumes", piston_volumes, n) or []
-    return list(piston), piston, None
+    return (
+      list(piston),
+      piston,
+      per_container("hamilton_liquid_classes", hamilton_liquid_classes, n),
+    )
   liquid = per_container("volumes", volumes, n)
   assert liquid is not None
   classes = per_container("hamilton_liquid_classes", hamilton_liquid_classes, n)
@@ -126,7 +142,7 @@ def get_volumes_and_classes(
         is_core=False,
         is_tip=True,
         has_filter=tip.has_filter,
-        liquid=Liquid.WATER,
+        liquid=kinds[job],
         jet=jets[job],
       )
       found = lookup(**keys, blow_out=blow_outs[job])
@@ -135,7 +151,7 @@ def get_volumes_and_classes(
         raise ValueError(
           f"no liquid class is known for channel {channel_of[job]}'s tip on "
           f"{containers[job].name}: {tip.maximal_volume} uL, "
-          f"{'with' if tip.has_filter else 'without'} filter, water, jet={jets[job]}, "
+          f"{'with' if tip.has_filter else 'without'} filter, {kinds[job].value}, jet={jets[job]}, "
           f"blow_out={blow_outs[job]}. Give hamilton_liquid_classes, "
           f"{'blow_out=True, which has one, ' if other else ''}or piston_volumes"
         )
@@ -149,7 +165,7 @@ def from_class(
   given: Optional[Sequence[Any]],
   n: int,
   classes: Optional[Sequence[HamiltonLiquidClass]],
-  attributes: Dict[str, Callable[[HamiltonLiquidClass], float]],
+  attributes: Dict[str, Callable[[HamiltonLiquidClass], Optional[float]]],
 ) -> Optional[List[Any]]:
   """What is given, else what the liquid classes say, else None: the driver's own default. A None
   entry of `given` takes its class's value.
