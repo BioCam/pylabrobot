@@ -7499,7 +7499,8 @@ class Pipettes:
         `default_x_grouping_tolerance` when None.
       resource_offsets: deprecated, use `offsets`.
       jet: deprecated, use `jets`.
-      blow_out: deprecated, give `blow_out_air_volumes`.
+      blow_out: deprecated, give `blow_out_air_volumes`. Until removed, a missing `jets` beside it
+        means at the surface, as on main.
 
     Raises:
       ValueError: An argument out of range, lists that do not match, both or neither of `volumes`
@@ -7608,7 +7609,13 @@ class Pipettes:
       wait > 0 or rise > 0 or mix is not None
       for wait, rise, mix in zip(deciding("settling_times", settling_times), pull_outs, mixes)
     ]
-    at_surface = [not jet for jet in given_jets] if given_jets is not None else opted_in
+    # Beside the deprecated `blow_out`, a missing `jets` keeps main's default: at the surface.
+    if given_jets is not None:
+      at_surface = [not jet for jet in given_jets]
+    elif blow_out is not None:
+      at_surface = [True] * n
+    else:
+      at_surface = opted_in
     for job in range(n):
       if given_jets is not None and given_jets[job] and opted_in[job]:
         warnings.warn(
@@ -7675,7 +7682,7 @@ class Pipettes:
       if empties[job] and looked_up and stop_back_volumes is None:
         continue
       from_values = (blow_outs[job] and blow_out is None) or (
-        at_surface[job] and given_jets is None
+        at_surface[job] and given_jets is None and blow_out is None
       )
       if (stop_back or 0.0) > 0 and (from_values or empties[job]):
         raise ValueError(

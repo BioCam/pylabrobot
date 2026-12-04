@@ -5215,7 +5215,16 @@ class TestDispenseInSimulation(_SimulatedPlateWithWater):
       await self.pipettes.dispense(
         self.wells[:1], piston_volumes=[2.0], hamilton_liquid_classes=[aliquot]
       )
-    self.assertEqual(len(sent), 3)
+    # Without `jets`, the deprecated `blow_out` keeps main's surface modes.
+    with self.assertWarns(DeprecationWarning):
+      await self.pipettes.dispense(self.wells[:1], piston_volumes=[2.0], blow_out=[True])
+    self.assertIn("dm3", sent[3])
+    with self.assertWarns(DeprecationWarning):
+      await self.pipettes.dispense(
+        self.wells[1:2], piston_volumes=[2.0], blow_out=[False], stop_back_volumes=[2.0]
+      )
+    self.assertIn("dm2", sent[4])
+    self.assertEqual(len(sent), 5)
 
   async def test_piston_volumes_are_pushed_as_given_a_class_only_filling_the_rest(self):
     from pylabrobot.hamilton.star.liquid_classes.mapping import (
