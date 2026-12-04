@@ -127,3 +127,11 @@ def test_get_volumes_and_classes_looks_up_corrects_and_rounds():
     get_volumes_and_classes(
       [well], [1], [_tip()], [1.0], None, None, [False], [False], lookup=lambda **kw: None
     )
+
+
+def test_a_class_s_dispense_mode_is_deprecated_and_still_serialized():
+  hlc = _hlc(dispense_mode=2.0)
+  with pytest.warns(DeprecationWarning, match="dispense_mode is deprecated"):
+    assert hlc.dispense_mode == 2.0
+  assert HamiltonLiquidClass(**hlc.serialize()).serialize() == hlc.serialize()
+  assert _hlc(dispense_mode=None).serialize()["dispense_mode"] is None

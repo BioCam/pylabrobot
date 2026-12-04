@@ -1,3 +1,4 @@
+import warnings
 from typing import Any, Dict, Optional
 
 from pylabrobot.serializer import SerializableMixin
@@ -8,7 +9,8 @@ class HamiltonLiquidClass(SerializableMixin):
   """A Hamilton liquid class.
 
   `aspiration_pull_out_distance` and `dispense_pull_out_distance` are the rise before drawing
-  transport air, in mm; None leaves the driver's default.
+  transport air, in mm; None leaves the driver's default. `dispense_mode` is deprecated and
+  ignored: the dispense's values pick the mode.
   """
 
   def __init__(
@@ -23,7 +25,7 @@ class HamiltonLiquidClass(SerializableMixin):
     aspiration_over_aspirate_volume: float,
     aspiration_clot_retract_height: float,
     dispense_flow_rate: float,
-    dispense_mode: float,
+    dispense_mode: Optional[float],
     dispense_mix_flow_rate: float,
     dispense_air_transport_volume: float,
     dispense_blow_out_volume: float,
@@ -46,7 +48,7 @@ class HamiltonLiquidClass(SerializableMixin):
     self.aspiration_clot_retract_height = aspiration_clot_retract_height
     self.aspiration_pull_out_distance = aspiration_pull_out_distance
 
-    self.dispense_mode = dispense_mode
+    self._dispense_mode = dispense_mode
     self.dispense_flow_rate = dispense_flow_rate
     self.dispense_mix_flow_rate = dispense_mix_flow_rate
     self.dispense_air_transport_volume = dispense_air_transport_volume
@@ -56,6 +58,17 @@ class HamiltonLiquidClass(SerializableMixin):
     self.dispense_stop_flow_rate = dispense_stop_flow_rate
     self.dispense_stop_back_volume = dispense_stop_back_volume
     self.dispense_pull_out_distance = dispense_pull_out_distance
+
+  @property
+  def dispense_mode(self) -> Optional[float]:
+    """Deprecated and ignored: the dispense's values pick the mode."""
+    warnings.warn(
+      "HamiltonLiquidClass.dispense_mode is deprecated and ignored: the dispense's values pick "
+      "the mode",
+      DeprecationWarning,
+      stacklevel=2,
+    )
+    return self._dispense_mode
 
   def compute_corrected_volume(self, target_volume: float) -> float:
     """Compute the piston displacement volume needed to achieve a desired liquid volume.
@@ -104,7 +117,7 @@ class HamiltonLiquidClass(SerializableMixin):
       "aspiration_over_aspirate_volume": self.aspiration_over_aspirate_volume,
       "aspiration_clot_retract_height": self.aspiration_clot_retract_height,
       "aspiration_pull_out_distance": self.aspiration_pull_out_distance,
-      "dispense_mode": self.dispense_mode,
+      "dispense_mode": self._dispense_mode,
       "dispense_flow_rate": self.dispense_flow_rate,
       "dispense_mix_flow_rate": self.dispense_mix_flow_rate,
       "dispense_air_transport_volume": self.dispense_air_transport_volume,
