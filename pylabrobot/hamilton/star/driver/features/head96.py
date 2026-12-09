@@ -2614,7 +2614,7 @@ class Head96(Head):
     flow_rate: Optional[float] = None,
     *,
     hamilton_liquid_class: Optional[HamiltonLiquidClass] = None,
-    jet: bool = False,
+    jet: Optional[bool] = None,
     empty: bool = False,
     piston_volume: Optional[float] = None,
     lld_sensor: Literal["A1 or B2", "G11 or H12", "any", "all"] = "any",
@@ -2646,9 +2646,10 @@ class Head96(Head):
     Placed as `mix`. The firmware never searches: OFF dispenses at `liquid_height` above the
     cavity bottom, the cavity bottom when None; CAPACITIVE finds the surface by cLLD, sets the
     tracker to the volume found and dispenses at the surface, following it up. The floor is the
-    cavity bottom unless given. `jet`, `blow_out_air_volume` and `empty` pick the firmware's mode:
-    a blow-out mode when the air, given or from a given class, is over 0. Booked as `aspirate`;
-    the head goes to safe Z on a failure.
+    cavity bottom unless given. The values pick the firmware's mode, as on the channels: at the
+    surface when the settling time or pull-out distance, given or from a given class, is over 0 or
+    a post-mix is given, else a jet; a blow-out mode when the air, given or from a given class, is
+    over 0; `empty` empties. Booked as `aspirate`; the head goes to safe Z on a failure.
 
     Args:
       resource: a plate of 96 wells or of one, its 96 wells, or a container.
@@ -2659,8 +2660,11 @@ class Head96(Head):
       lld_mode: OFF, or CAPACITIVE to find the surface first; the head has no other. OFF when
         None; CAPACITIVE under `auto_surface_following`.
       flow_rate: in uL/s. The class's, else 120.0, when None.
-      hamilton_liquid_class: looked up for the tip, water, `jet` and `blow_out` when None.
-      jet: a jet from above the liquid, rather than at the surface.
+      hamilton_liquid_class: looked up for the tip, water, the mode the values pick and
+        `blow_out` when None; a given class's values pick the mode, not its name.
+      jet: deprecated; the mode now follows `settling_time`, `pull_out_distance_transport_air`
+        and `post_mix`. Until removed, True still sends a jet mode and False a surface mode,
+        whatever those are, warning when True overrides them.
       empty: the tips are emptied where they stand; the model books what they hold.
       piston_volume: what the piston pushes out per channel, in uL, as given.
       lld_sensor: which cLLD sensors trigger, under CAPACITIVE.
@@ -2673,7 +2677,8 @@ class Head96(Head):
       transport_air_volume: air pushed out before the liquid, in uL. The class's, else 0.0, when
         None.
       cut_off_speed: the flow the dispense ends at, in uL/s. The class's, else 5.0, when None.
-      stop_back_volume: drawn back after the dispense, in uL. The class's, else 0.0, when None.
+      stop_back_volume: drawn back after the dispense, in uL; only in a jet without blow-out air.
+        The class's, else 0.0, when None.
       surface_following_distance: how far the tips follow the rising surface, in mm.
       auto_surface_following: follow by how far the dispensed liquid raises the surface found, or
         at `liquid_height` under OFF; never above the top. Refused beside a distance.
@@ -2681,30 +2686,44 @@ class Head96(Head):
       second_section_ratio: that section's bottom to top ratio, in tenths.
       blow_out_air_volume: air pushed out after the liquid, in uL; over 0, given or from a given
         class, is a blow-out mode. The class's, else 0.0, when None.
-      post_mix: mixed after the dispense; None for no mixing. Its auto surface following needs
-        a surface, as the call's.
+      post_mix: mixed after the dispense, at the surface; None for no mixing. Its auto surface
+        following needs a surface, as the call's.
       mix_position_from_liquid_surface: mixing depth under the surface, in mm.
-      settling_time: wait after the dispense, in s. The class's, else 0.0, when None.
-      swap_speed: speed of leaving the liquid, in mm/s. The class's, else 10.0, when None.
-      pull_out_distance_transport_air: rise before drawing transport air, in mm.
+      settling_time: wait after the dispense, in s; over 0 is a surface mode. The class's, else
+        0.0, when None.
+      swap_speed: speed of leaving the liquid over the pull-out, in mm/s. The class's, else 10.0,
+        when None.
+      pull_out_distance_transport_air: rise at the swap speed before drawing transport air, in
+        mm; over 0 is a surface mode. The class's, else 0.0, when None; 10.0 where the deprecated
+        `jet` or `blow_out` picks the mode, as on main.
       limit_curve_index: TADM limit curve, 0 for none.
       minimum_traverse_height_start: tip bottom height to travel at, in mm.
         `configuration.traversal_z_position` when None; safe Z under CAPACITIVE.
       minimum_traverse_height_end: where the tips are left, in mm.
         `configuration.traversal_z_position` when None.
-      blow_out: deprecated, give `blow_out_air_volume`.
+      blow_out: deprecated, give `blow_out_air_volume`. Until removed, a missing `jet` beside it
+        means at the surface, as on main.
 
     Raises:
       ValueError: An argument out of range, both or neither of `volume` and `piston_volume`, a
         class beside `piston_volume`, no class for the tip, a liquid height under CAPACITIVE, a
         resource the head cannot work, a piston without the travel, a container without room,
-        auto surface following beside a distance or under OFF without a liquid height, or
-        `blow_out` contradicting `blow_out_air_volume`.
+        auto surface following beside a distance or under OFF without a liquid height,
+        `blow_out` contradicting `blow_out_air_volume`, or a stop-back, given or from a class,
+        beside blow-out air, a settling time, a pull-out distance, a post-mix or `empty` (not
+        where the deprecated `jet` or `blow_out` sets the mode).
       RuntimeError: No deck, no tips, the iSWAP not parked, a container without height-volume
         functions under CAPACITIVE or auto surface following, no liquid found, or a container
         found without the room.
       TypeError: A tip that is not a Hamilton tip.
     """
+    if jet is not None:
+      warnings.warn(
+        "`jet` is deprecated: a settling time, pull-out distance or post-mix now picks a surface "
+        "mode.",
+        DeprecationWarning,
+        stacklevel=2,
+      )
     if blow_out is not None:
       warnings.warn(
         "`blow_out` is deprecated, give `blow_out_air_volume`.",
@@ -2716,6 +2735,9 @@ class Head96(Head):
           f"blow_out={blow_out} contradicts blow_out_air_volume={blow_out_air_volume}; give only "
           "blow_out_air_volume"
         )
+    # The deprecated flags keep main's mode, pull-out and stop-back until they go.
+    blow_out_given = blow_out is not None
+    flags_decide = jet is not None or blow_out_given
     lld_mode = self._get_lld_mode(
       lld_mode, auto_surface_following, surface_following_distance, liquid_height
     )
@@ -2739,8 +2761,38 @@ class Head96(Head):
       )
     tips = self._get_mounted_tips()
     tip = next(t for t in tips if t is not None)
+    # The mode follows what is given, or a given class, before any class is looked up for it.
+    opted_in = post_mix is not None
+    for name, given in (
+      ("settling_times", settling_time),
+      ("pull_out_distances_transport_air", pull_out_distance_transport_air),
+    ):
+      values = from_class(
+        name,
+        None if given is None else [given],
+        1,
+        None if hamilton_liquid_class is None else [hamilton_liquid_class],
+        DISPENSE_CLASS_ATTRIBUTES,
+      )
+      opted_in = opted_in or (values is not None and (values[0] or 0.0) > 0)
+    # Beside the deprecated `blow_out`, a missing `jet` keeps main's default: at the surface.
+    if jet is not None:
+      at_surface = not jet
+      if jet and opted_in:
+        warnings.warn(
+          "jet=True sends a jet mode: the settling time, pull-out distance and post-mix do not run",
+          stacklevel=2,
+        )
+    else:
+      at_surface = blow_out is not None or opted_in
     asked, pushed, hlc = self._get_liquid_and_piston_volume(
-      tip, volume, piston_volume, hamilton_liquid_class, jet, bool(blow_out), "pushed out"
+      tip,
+      volume,
+      piston_volume,
+      hamilton_liquid_class,
+      not at_surface,
+      bool(blow_out),
+      "pushed out",
     )
 
     def by_class(name: str, given: Optional[float]) -> Optional[float]:
@@ -2760,12 +2812,26 @@ class Head96(Head):
     blow_out_air = by_class("blow_out_air_volumes", blow_out_air_volume) or 0.0
     settling_time = by_class("settling_times", settling_time)
     swap_speed = by_class("swap_speeds", swap_speed)
+    pull_out = by_class("pull_out_distances_transport_air", pull_out_distance_transport_air)
+    if pull_out is None:
+      pull_out = 10.0 if flags_decide else 0.0
     if blow_out is None:
       # A looked-up class's air leaves the mode as it was.
       blow_out = (
         blow_out_air_volume is not None or hamilton_liquid_class is not None
       ) and blow_out_air > 0
-    mode = self._get_dispensing_mode(jet, blow_out, empty)
+    mode = self._get_dispensing_mode(not at_surface, blow_out, empty)
+    # A looked-up class beside `empty` is no class for it: dm4 ends at 0 whatever stop-back it
+    # carries.
+    looked_up = hamilton_liquid_class is None and volume is not None
+    if stop_back > 0 and not (empty and looked_up and stop_back_volume is None):
+      from_values = (mode in (1, 3) and not blow_out_given) or (at_surface and not flags_decide)
+      if empty or from_values:
+        raise ValueError(
+          f"stop_back_volume={stop_back}, given or from its class: a stop-back runs only without "
+          "blow-out air, a settling time, a pull-out distance, a post-mix or empty; give "
+          "stop_back_volume=0.0"
+        )
 
     channels = [channel for channel, t in enumerate(tips) if t is not None]
     tipped = [cast(HamiltonTip, tips[channel]) for channel in channels]
@@ -2832,7 +2898,7 @@ class Head96(Head):
           if minimum_allowed_z_position_during is None
           else minimum_allowed_z_position_during,
           pushed,
-          jet=jet,
+          jet=not at_surface,
           blow_out=blow_out,
           empty=empty,
           channel_pattern=[t is not None for t in tips],
@@ -2851,7 +2917,7 @@ class Head96(Head):
           mix_position_from_liquid_surface=mix_position_from_liquid_surface,
           settling_time=settling_time,
           swap_speed=swap_speed,
-          pull_out_distance_transport_air=pull_out_distance_transport_air,
+          pull_out_distance_transport_air=pull_out,
           limit_curve_index=limit_curve_index,
           minimum_traverse_height_end=minimum_traverse_height_end,
         )

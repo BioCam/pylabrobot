@@ -5,6 +5,7 @@ import pathlib
 import random
 import tempfile
 import unittest
+import warnings
 from typing import Any, Dict, List, Optional, Set, Tuple, cast
 from unittest.mock import DEFAULT, AsyncMock, patch
 
@@ -1347,7 +1348,7 @@ class TestHead96AspirateDispense(unittest.IsolatedAsyncioTestCase):
   async def test_off_into_a_trough_centres_the_array_and_books_96_times(self):
     await self.head.aspirate(self.plate, piston_volume=40.0, liquid_height=2.0)
     self.assertEqual(self.sent[0][1]["liquid_surface_no_lld"], 1886)
-    await self.head.dispense(self.trough, piston_volume=40.0, jet=True)
+    await self.head.dispense(self.trough, piston_volume=40.0)
     command, fields = self.sent[1]
     self.assertEqual(command, "ED")
     centre = self.trough.get_location_wrt(self.deck, "c", "c", "cavity_bottom")
@@ -1483,11 +1484,9 @@ class TestHead96AspirateDispense(unittest.IsolatedAsyncioTestCase):
     jet = get_star_liquid_class(300.0, True, True, True, Liquid.WATER, True, True)
     assert jet is not None and jet.dispense_stop_flow_rate != 5.0
     await self.head.aspirate(self.plate, piston_volume=150.0)
-    await self.head.dispense(self.plate, 30.0, hamilton_liquid_class=jet, jet=True)
+    await self.head.dispense(self.plate, 30.0, hamilton_liquid_class=jet)
     self.assertEqual(self.sent[1][1]["cut_off_speed"], round(jet.dispense_stop_flow_rate * 10))
-    await self.head.dispense(
-      self.plate, 30.0, hamilton_liquid_class=jet, jet=True, cut_off_speed=4.5
-    )
+    await self.head.dispense(self.plate, 30.0, hamilton_liquid_class=jet, cut_off_speed=4.5)
     self.assertEqual(self.sent[2][1]["cut_off_speed"], 45)
 
   async def test_the_mode_follows_the_blow_out_air_and_a_deprecated_blow_out_warns(self):
@@ -1497,10 +1496,12 @@ class TestHead96AspirateDispense(unittest.IsolatedAsyncioTestCase):
     await self.head.dispense(self.plate, piston_volume=10.0, blow_out_air_volume=5.0)
     # Only the blow-out mode pushes its air out after the liquid.
     self.assertAlmostEqual(before - self.head.piston_position, 25.0, places=1)
-    await self.head.dispense(self.plate, piston_volume=10.0, jet=True, blow_out_air_volume=5.0)
+    await self.head.dispense(
+      self.plate, piston_volume=10.0, settling_time=1.0, blow_out_air_volume=5.0
+    )
     await self.head.dispense(self.plate, piston_volume=10.0, empty=True, blow_out_air_volume=5.0)
     modes = [fields["dispensing_mode"] for _, fields in self.sent[1:]]
-    self.assertEqual(modes, [2, 3, 1, 4])
+    self.assertEqual(modes, [0, 1, 3, 4])
     # Without an air volume given, the deprecated flag decides, as it did.
     await self.head.aspirate(self.plate, piston_volume=20.0)
     with self.assertWarns(DeprecationWarning):
@@ -1527,10 +1528,53 @@ class TestHead96AspirateDispense(unittest.IsolatedAsyncioTestCase):
     await self.head.drop_tips(self.deck.get_trash_area96())
     await self.head.pick_up_tips(tip_rack)
     await self.head.aspirate(self.plate, piston_volume=100.0)
-    await self.head.dispense(self.plate, 50.0, jet=True)
+    await self.head.dispense(self.plate, 50.0)
     self.assertEqual(self.sent[-1][1]["dispensing_mode"], 0)
-    await self.head.dispense(self.plate, 20.0, hamilton_liquid_class=looked_up, jet=True)
+    # A given class's air picks a blow-out mode, where its stop-back would not run.
+    with self.assertRaisesRegex(ValueError, "stop-back"):
+      await self.head.dispense(self.plate, 20.0, hamilton_liquid_class=looked_up)
+    await self.head.dispense(
+      self.plate, 20.0, hamilton_liquid_class=looked_up, stop_back_volume=0.0
+    )
     self.assertEqual(self.sent[-1][1]["dispensing_mode"], 1)
+
+  async def test_the_mode_follows_the_values_and_a_deprecated_jet_still_decides(self):
+    await self.head.aspirate(self.plate, piston_volume=100.0)
+    await self.head.dispense(self.plate, piston_volume=10.0)
+    await self.head.dispense(self.plate, piston_volume=10.0, settling_time=1.0)
+    await self.head.dispense(self.plate, piston_volume=10.0, pull_out_distance_transport_air=5.0)
+    await self.head.dispense(self.plate, piston_volume=10.0, post_mix=Mix(10.0, 1, 50.0))
+    sent = [fields for _, fields in self.sent[1:]]
+    self.assertEqual([fields["dispensing_mode"] for fields in sent], [0, 2, 2, 2])
+    # No pull-out unless given: the firmware's 10 mm only where the deprecated flag decides.
+    self.assertEqual(sent[0]["pull_out_distance_transport_air"], 0)
+    with self.assertWarns(DeprecationWarning):
+      await self.head.dispense(self.plate, piston_volume=10.0, jet=False)
+    self.assertEqual(self.sent[-1][1]["dispensing_mode"], 2)
+    self.assertEqual(self.sent[-1][1]["pull_out_distance_transport_air"], 100)
+    with warnings.catch_warnings(record=True) as caught:
+      warnings.simplefilter("always")
+      await self.head.dispense(self.plate, piston_volume=10.0, jet=True, settling_time=1.0)
+    self.assertEqual(
+      {(w.category, "do not run" in str(w.message)) for w in caught},
+      {(DeprecationWarning, False), (UserWarning, True)},
+    )
+    self.assertEqual(self.sent[-1][1]["dispensing_mode"], 0)
+
+  async def test_a_stop_back_beside_a_surface_or_blow_out_mode_raises(self):
+    await self.head.aspirate(self.plate, piston_volume=100.0, blow_out_air_volume=5.0)
+    await self.head.dispense(self.plate, piston_volume=10.0, stop_back_volume=5.0)
+    self.assertEqual(self.sent[-1][1]["dispensing_mode"], 0)
+    sent = len(self.sent)
+    for values in (
+      {"blow_out_air_volume": 5.0},
+      {"settling_time": 1.0},
+      {"pull_out_distance_transport_air": 5.0},
+      {"empty": True},
+    ):
+      with self.subTest(**values), self.assertRaisesRegex(ValueError, "stop-back"):
+        await self.head.dispense(self.plate, piston_volume=10.0, stop_back_volume=5.0, **values)
+    self.assertEqual(len(self.sent), sent)
 
   async def test_no_liquid_under_capacitive_raises_and_the_head_goes_up(self):
     with self.assertRaises(RuntimeError):
