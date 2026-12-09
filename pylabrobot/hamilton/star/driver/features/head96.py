@@ -1414,7 +1414,7 @@ class Head96(Head):
   def _get_channel_pattern_hex(channel_pattern: List[bool]) -> str:
     """The channel mask as `cw` carries it: 24 upper-case hex digits, the first flag the lowest bit.
 
-    The firmware refuses a shorter mask, so an empty column 12 keeps its leading zeros.
+    The firmware refuses a shorter mask.
 
     Args:
       channel_pattern: 96 flags, the channels that take part.
