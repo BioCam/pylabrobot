@@ -37,8 +37,8 @@ def _hlc(**overrides: Any) -> HamiltonLiquidClass:
     dispense_blow_out_volume=12.0,
     dispense_swap_speed=13.0,
     dispense_settling_time=14.0,
-    dispense_stop_flow_rate=15.0,
-    dispense_stop_back_volume=16.0,
+    dispense_stop_flow_rate=None,
+    dispense_stop_back_volume=0.0,
   )
   base.update(overrides)
   return HamiltonLiquidClass(**base)
@@ -70,6 +70,35 @@ def test_from_class_takes_what_is_given_else_the_class_else_none():
   assert from_class(name, None, 1, [pulled], DISPENSE_CLASS_ATTRIBUTES) == [5.0]
   with pytest.raises(ValueError, match="one entry per container"):
     from_class("flow_rates", [1.0, 2.0], 1, [hlc], ASPIRATE_CLASS_ATTRIBUTES)
+
+
+def test_a_class_refuses_values_the_firmware_ignores_beside_each_other():
+  quiet: Dict[str, Any] = {"dispense_blow_out_volume": 0.0, "dispense_settling_time": 0.0}
+  _hlc(**quiet, dispense_stop_back_volume=2.0, dispense_stop_flow_rate=5.0)
+  _hlc(aspiration_pull_out_distance=3.0, dispense_pull_out_distance=5.0)
+  for overrides, refusal in (
+    ({"dispense_stop_back_volume": 2.0, "dispense_blow_out_volume": 5.0}, "stop-back"),
+    ({"dispense_stop_back_volume": 2.0, "dispense_settling_time": 1.0}, "stop-back"),
+    ({"dispense_stop_back_volume": 2.0, "dispense_pull_out_distance": 3.0}, "stop-back"),
+    ({"aspiration_pull_out_distance": 0.0}, "aspiration swap speed"),
+    ({"dispense_pull_out_distance": 0.0}, "dispense swap speed"),
+    ({"dispense_stop_flow_rate": 5.0, "dispense_blow_out_volume": 5.0}, "cut-off speed"),
+  ):
+    with pytest.raises(ValueError, match=refusal):
+      _hlc(**{**quiet, **overrides})
+
+
+def test_a_change_to_a_made_class_is_checked_and_a_refused_one_undone():
+  hlc = _hlc(dispense_blow_out_volume=0.0, dispense_settling_time=0.0)
+  hlc.dispense_stop_back_volume = 2.0
+  with pytest.raises(ValueError, match="stop-back"):
+    hlc.dispense_blow_out_volume = 5.0
+  assert hlc.dispense_blow_out_volume == 0.0
+  hlc.dispense_stop_back_volume = 0.0
+  hlc.dispense_blow_out_volume = 5.0
+  with pytest.raises(ValueError, match="cut-off speed"):
+    hlc.dispense_stop_flow_rate = 5.0
+  assert hlc.dispense_stop_flow_rate is None
 
 
 def test_check_volume_arguments_wants_one_of_volumes_and_piston_volumes():

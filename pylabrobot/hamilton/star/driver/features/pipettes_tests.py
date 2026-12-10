@@ -2196,14 +2196,11 @@ class TestEachTipsWaterClass(unittest.IsolatedAsyncioTestCase):
         assert pipettes is not None
         tip = pipettes.get_mounted_tip(0)
         assert tip is not None
+        # Nothing given is a jet, so the aspirate and the dispense look up the jet class.
         water = get_star_liquid_class(
-          tip.maximal_volume, False, True, tip.has_filter, Liquid.WATER, False, False
-        )
-        # Nothing given is a jet, so the dispense looks up the jet class.
-        jet_water = get_star_liquid_class(
           tip.maximal_volume, False, True, tip.has_filter, Liquid.WATER, True, False
         )
-        assert water is not None and jet_water is not None
+        assert water is not None
         volumes = [20.0, 100.0]
         wells = [plate.get_well(name) for name in ("A1", "B1", "C1", "D1")]
         await pipettes.aspirate(wells[:2], volumes, liquid_heights=[3.0, 3.0])
@@ -2222,15 +2219,15 @@ class TestEachTipsWaterClass(unittest.IsolatedAsyncioTestCase):
         # The class's dispense transport air is more than its aspiration's: travel for it first.
         await pipettes.aspirate(wells[:2], piston_volumes=[100.0, 100.0], liquid_heights=[3.0, 3.0])
         await pipettes.dispense(wells[2:4], volumes)
-        pushed = [round(jet_water.compute_corrected_volume(v) * 10) for v in volumes]
+        pushed = [round(water.compute_corrected_volume(v) * 10) for v in volumes]
         self.assertEqual(self._field(sent[2], "dv"), pushed)
         for name, value in (
-          ("ds", jet_water.dispense_flow_rate),
-          ("ta", jet_water.dispense_air_transport_volume),
-          ("rv", jet_water.dispense_stop_back_volume),
-          ("ba", jet_water.dispense_blow_out_volume),
-          ("de", jet_water.dispense_swap_speed),
-          ("wt", jet_water.dispense_settling_time),
+          ("ds", water.dispense_flow_rate),
+          ("ta", water.dispense_air_transport_volume),
+          ("rv", water.dispense_stop_back_volume or 0.0),
+          ("ba", water.dispense_blow_out_volume),
+          ("de", water.dispense_swap_speed),
+          ("wt", water.dispense_settling_time),
         ):
           self.assertEqual(self._field(sent[2], name), [round(value * 10)] * 2, name)
 
@@ -2303,15 +2300,15 @@ class TestEachTipsWaterClass(unittest.IsolatedAsyncioTestCase):
     driver, plate, sent = await self._channels_carrying(hamilton_96_tiprack_1000uL)
     pipettes = driver.pipettes
     assert pipettes is not None
-    surface = get_star_liquid_class(1000.0, False, True, False, Liquid.DMSO, False, False)
+    # A plain aspirate and dispense look up the same class: the jet one without blow-out.
     jet = get_star_liquid_class(1000.0, False, True, False, Liquid.DMSO, True, False)
-    assert surface is not None and jet is not None
+    assert jet is not None
     wells = [plate.get_well("A1"), plate.get_well("B1")]
     await pipettes.aspirate(
       wells, [100.0, 100.0], liquid_types=[Liquid.DMSO] * 2, liquid_heights=[3.0, 3.0]
     )
     self.assertEqual(
-      self._field(sent[0], "av"), [round(surface.compute_corrected_volume(100.0) * 10)] * 2
+      self._field(sent[0], "av"), [round(jet.compute_corrected_volume(100.0) * 10)] * 2
     )
     await pipettes.dispense(wells, [50.0, 50.0], liquid_types=[Liquid.DMSO] * 2)
     self.assertEqual(
@@ -2326,14 +2323,17 @@ class TestEachTipsWaterClass(unittest.IsolatedAsyncioTestCase):
     driver, plate, sent = await self._channels_carrying(hamilton_96_tiprack_1000uL)
     pipettes = driver.pipettes
     assert pipettes is not None
-    jet = get_star_liquid_class(1000.0, False, True, False, Liquid.WATER, True, True)
-    assert jet is not None and jet.dispense_stop_flow_rate != 5.0
+    # The jet class without blow-out air: beside blow-out air a class has no cut-off speed.
+    jet = get_star_liquid_class(1000.0, False, True, False, Liquid.WATER, True, False)
+    assert jet is not None
+    cut_off = jet.dispense_stop_flow_rate
+    assert cut_off is not None and cut_off != 5.0
     wells = [plate.get_well("A1"), plate.get_well("B1")]
     await pipettes.aspirate(wells, piston_volumes=[300.0, 300.0], liquid_heights=[3.0, 3.0])
     await pipettes.dispense(
       wells, [50.0, 50.0], hamilton_liquid_classes=[jet] * 2, jets=[True, True]
     )
-    self.assertEqual(self._field(sent[1], "ss"), [round(jet.dispense_stop_flow_rate * 10)] * 2)
+    self.assertEqual(self._field(sent[1], "ss"), [round(cut_off * 10)] * 2)
     await pipettes.dispense(
       wells,
       [50.0, 50.0],
@@ -2342,6 +2342,39 @@ class TestEachTipsWaterClass(unittest.IsolatedAsyncioTestCase):
       cut_off_speeds=[4.5, 4.5],
     )
     self.assertEqual(self._field(sent[2], "ss"), [45, 45])
+
+  async def test_what_a_call_gives_over_a_class_is_checked_as_the_class_is(self):
+    from pylabrobot.hamilton.star.liquid_classes import get_star_liquid_class
+    from pylabrobot.resources.hamilton import hamilton_96_tiprack_1000uL
+    from pylabrobot.resources.liquid import Liquid
+
+    driver, plate, sent = await self._channels_carrying(hamilton_96_tiprack_1000uL)
+    pipettes = driver.pipettes
+    assert pipettes is not None
+    jet = get_star_liquid_class(1000.0, False, True, False, Liquid.WATER, True, False)
+    assert jet is not None and jet.dispense_stop_flow_rate is not None
+    wells = [plate.get_well("A1"), plate.get_well("B1")]
+    classes = [jet] * 2
+    with self.assertRaisesRegex(ValueError, "A1, given or from its class: the aspiration swap"):
+      await pipettes.aspirate(
+        wells,
+        [100.0, 100.0],
+        hamilton_liquid_classes=classes,
+        liquid_heights=[3.0, 3.0],
+        pull_out_distances_transport_air=[0.0, 0.0],
+      )
+    await pipettes.aspirate(
+      wells, [100.0, 100.0], hamilton_liquid_classes=classes, liquid_heights=[3.0, 3.0]
+    )
+    refusals: List[Tuple[Dict[str, Any], str]] = [
+      ({"blow_out_air_volumes": [5.0] * 2}, "a stop-back of 18.0 uL"),
+      ({"blow_out_air_volumes": [5.0] * 2, "stop_back_volumes": [0.0] * 2}, "a cut-off speed"),
+      ({"pull_out_distances_transport_air": [0.0] * 2}, "the dispense swap speed"),
+    ]
+    for kwargs, refusal in refusals:
+      with self.assertRaisesRegex(ValueError, refusal):
+        await pipettes.dispense(wells, [50.0, 50.0], hamilton_liquid_classes=classes, **kwargs)
+    self.assertEqual(len(sent), 1)
 
   async def test_a_50_uL_tip_has_no_class_without_blow_out(self):
     from pylabrobot.resources.hamilton import hamilton_96_tiprack_50uL
@@ -4237,7 +4270,7 @@ class TestAspirateInSimulation(_SimulatedPlateWithWater):
 
   async def test_the_wells_give_and_the_tips_take_in_one_command(self):
     from pylabrobot.hamilton.star.liquid_classes.mapping import (
-      StandardVolumeFilter_Water_DispenseSurface as water,
+      StandardVolumeFilter_Water_DispenseJet_Part as water,
     )
 
     sent = self._record_aspirations()
@@ -4251,8 +4284,8 @@ class TestAspirateInSimulation(_SimulatedPlateWithWater):
     # A well's LLD search starts 2 mm above its top.
     top = self.wells[0].get_location_wrt(self.deck, "c", "c", "t").z
     self.assertIn(f"lp{round((top + 2.0) * 10):04}", sent[0])
-    # The 300 uL filter tip's water class, looked up as legacy looks it up: the piston draws the
-    # corrected volume at the class's flow rate, and the wells give what was asked.
+    # The 300 uL filter tip's water jet class, the one a plain dispense looks up: the piston draws
+    # the corrected volume at the class's flow rate, and the wells give what was asked.
     drawn = [round(water.compute_corrected_volume(v) * 10) for v in (50.0, 20.0)]
     self.assertIn(f"av{drawn[0]:05} {drawn[1]:05}", sent[0])
     self.assertIn(f"as{round(water.aspiration_flow_rate * 10):04}", sent[0])
@@ -5314,10 +5347,10 @@ class TestDispenseInSimulation(_SimulatedPlateWithWater):
     self.assertEqual((await self.pipettes.dispensing_drives_request_uL_positions())[:4], after)
     for kwargs, refusal in (
       ({"empty": [True], "blow_out_air_volumes": [5.0]}, "pushes out everything"),
-      ({"stop_back_volumes": [2.0], "settling_times": [1.0]}, "a stop-back runs only"),
+      ({"stop_back_volumes": [2.0], "settling_times": [1.0]}, "a stop-back of 2.0 uL runs only"),
       ({"stop_back_volumes": [2.0], "pull_out_distances_transport_air": [10.0]}, "a stop-back"),
-      ({"stop_back_volumes": [2.0], "empty": [True]}, "a stop-back runs only"),
-      ({"stop_back_volumes": [2.0], "post_mixes": [mix]}, "a stop-back runs only"),
+      ({"stop_back_volumes": [2.0], "empty": [True]}, "a stop-back of 2.0 uL runs only"),
+      ({"stop_back_volumes": [2.0], "post_mixes": [mix]}, "a stop-back of 2.0 uL runs only"),
       ({"empty": [True], "post_mixes": [mix]}, "does not mix"),
     ):
       with self.assertRaisesRegex(ValueError, refusal):
@@ -5368,11 +5401,14 @@ class TestDispenseInSimulation(_SimulatedPlateWithWater):
       await self.pipettes.dispense(
         self.wells[:1], piston_volumes=[2.0], blow_out=[True], empty=[True]
       )
-    # A class's own stop-back beside its own blow-out air raises, saying how to drop it.
-    assert aliquot.dispense_stop_back_volume > 0 and aliquot.dispense_blow_out_volume > 0
-    with self.assertRaisesRegex(ValueError, r"from its class.*stop_back_volumes=\[0.0\]"):
+    # A stop-back given over a class with blow-out air raises: the class has none of its own.
+    assert aliquot.dispense_stop_back_volume is None and aliquot.dispense_blow_out_volume > 0
+    with self.assertRaisesRegex(ValueError, "given or from its class: a stop-back"):
       await self.pipettes.dispense(
-        self.wells[:1], piston_volumes=[2.0], hamilton_liquid_classes=[aliquot]
+        self.wells[:1],
+        piston_volumes=[2.0],
+        hamilton_liquid_classes=[aliquot],
+        stop_back_volumes=[2.0],
       )
     # Without `jets`, the deprecated `blow_out` keeps main's surface modes.
     with self.assertWarns(DeprecationWarning):

@@ -6876,12 +6876,16 @@ class Pipettes:
         container. OFF goes to the surface as given. DUAL refuses. OFF when None; CAPACITIVE under
         `auto_surface_following`.
       flow_rates: in uL/s. The class's, else 100.0, when None.
-      hamilton_liquid_classes: one per container. Looked up for the channel's tip,
-        `liquid_types`, `jet` and `blow_out` when None.
+      hamilton_liquid_classes: one per container. Looked up for the channel's tip and
+        `liquid_types` when None: the jet class without blow-out, the one a plain `dispense`
+        looks up. Give a dispense that sets a settling time, pull-out, post-mix or blow-out air
+        the same classes.
       liquid_types: the liquid in each container, for the class looked up with `volumes`. Water
         when None.
-      jet: whether the later dispense is a jet, for the lookup. False when None.
-      blow_out: whether the later dispense blows out, for the lookup. False when None.
+      jet: deprecated, give `hamilton_liquid_classes`. Until removed, whether the later dispense
+        is a jet, for the lookup.
+      blow_out: deprecated, give `hamilton_liquid_classes`. Until removed, whether the later
+        dispense blows out, for the lookup.
       piston_volumes: what each piston draws, in uL, as given. One of this and `volumes`.
       search_speed: of the driver's own search, liquid or floor, and of the immersion after it, in
         mm/s.
@@ -6991,7 +6995,17 @@ class Pipettes:
         sorted({channel_of[job] for job in touched}),
         [containers[job].name for job in touched],
       )
-    jets = per_container("jet", jet, n) or [False] * n
+    for name, flags in (("jet", jet), ("blow_out", blow_out)):
+      if flags is not None:
+        warnings.warn(
+          f"`{name}` is deprecated, give `hamilton_liquid_classes`: a plain dispense looks up "
+          "the jet class without blow-out, as the aspirate now does.",
+          DeprecationWarning,
+          stacklevel=2,
+        )
+    # The deprecated flags keep main's lookup until they go.
+    flags_decide = jet is not None or blow_out is not None
+    jets = per_container("jet", jet, n) or [not flags_decide] * n
     blow_outs = per_container("blow_out", blow_out, n) or [False] * n
     liquid, drawn, classes = get_volumes_and_classes(
       containers,
@@ -7038,6 +7052,18 @@ class Pipettes:
         value is not None and value < 0 for value in values or []
       ):
         raise ValueError(f"{name} must not be negative: {values}")
+    # What the call gives over its classes is checked as a class's own values are; a searched tip
+    # goes into the liquid after its search, so its swap speed is not held to its pull-out.
+    rises = by_class("pull_out_distances_transport_air", pull_out_distances_transport_air)
+    swaps = per_container_settings["swap_speeds"] or [None] * n
+    for job, rise in enumerate(rises or [None] * n):
+      try:
+        HamiltonLiquidClass.check_rules(
+          aspiration_swap_speed=None if job in searched else swaps[job],
+          aspiration_pull_out_distance=rise,
+        )
+      except ValueError as error:
+        raise ValueError(f"{containers[job].name}, given or from its class: {error}") from None
     # What each piston travels besides the liquid: blow-out air before it, transport air after.
     blow_out_air = per_container_settings["blow_out_air_volumes"] or [0.0] * n
     transport_air = per_container_settings["transport_air_volumes"] or [0.0] * n
@@ -7448,7 +7474,7 @@ class Pipettes:
         return [default] * n
       if len(given) != n:
         raise ValueError(f"{name} must have one entry per channel, {n}, has {len(given)}")
-      return list(given)
+      return [default if value is None else value for value in given]
 
     def tenths(value: float) -> int:
       return round(value * 10)
@@ -7998,21 +8024,36 @@ class Pipettes:
         value is not None and value < 0 for value in values or []
       ):
         raise ValueError(f"{name} must not be negative: {values}")
-    # The deprecated flags keep main's mode and stop-back until they go; a looked-up class beside
-    # `empty` is no class for it, and dm4 ends at 0 whatever stop-back it carries.
+    # What the call gives over its classes is checked as a class's own values are. The deprecated
+    # flags keep main's mode and stop-back until they go; a looked-up class beside `empty` is no
+    # class for it, and dm4 ends at 0 whatever stop-back it carries.
     looked_up = volumes is not None and given_classes is None
-    for job, stop_back in enumerate(per_container_settings["stop_back_volumes"] or [None] * n):
+    flags_decide = given_jets is not None or blow_out is not None
+    merged = {name: values or [None] * n for name, values in per_container_settings.items()}
+    rises = by_class("pull_out_distances_transport_air", pull_out_distances_transport_air)
+    for job, rise in enumerate(rises or [None] * n):
+      stop_back = merged["stop_back_volumes"][job]
       if empties[job] and looked_up and stop_back_volumes is None:
         continue
-      from_values = (blow_outs[job] and blow_out is None) or (
-        at_surface[job] and given_jets is None and blow_out is None
-      )
-      if (stop_back or 0.0) > 0 and (from_values or empties[job]):
-        raise ValueError(
-          f"stop_back_volumes={stop_back} for {containers[job].name}, given or from its class: a "
-          "stop-back runs only without blow-out air, a settling time, a pull-out distance, a "
-          "post-mix or empty; give stop_back_volumes=[0.0]"
+      try:
+        if (stop_back or 0.0) > 0 and (
+          empties[job] or (mixes[job] is not None and not flags_decide)
+        ):
+          raise ValueError(f"a stop-back of {stop_back} uL runs only without a post-mix or empty")
+        if empties[job]:
+          continue
+        HamiltonLiquidClass.check_rules(
+          dispense_stop_back_volume=stop_back,
+          dispense_blow_out_volume=merged["blow_out_air_volumes"][job]
+          if blow_out is None
+          else None,
+          dispense_settling_time=None if flags_decide else merged["settling_times"][job],
+          dispense_pull_out_distance=None if flags_decide else rise,
+          dispense_stop_flow_rate=merged["cut_off_speeds"][job],
+          dispense_swap_speed=None if job in searched else merged["swap_speeds"][job],
         )
+      except ValueError as error:
+        raise ValueError(f"{containers[job].name}, given or from its class: {error}") from None
     # Each piston pushes out its tip's transport air, the liquid and, in a blow-out mode, the air;
     # then draws this dispense's transport air, after an empty too. The stop-back leaves it there.
     transport_air = per_container_settings["transport_air_volumes"] or [0.0] * n

@@ -1761,12 +1761,20 @@ class Head8:
     resolved_stop_back_volume = (
       stop_back_volume
       if stop_back_volume is not None
-      else (hlc.dispense_stop_back_volume if hlc is not None else 0.0)
+      else (
+        hlc.dispense_stop_back_volume
+        if hlc is not None and hlc.dispense_stop_back_volume is not None
+        else 0.0
+      )
     )
     resolved_cutoff_speed = (
       cutoff_speed
       if cutoff_speed is not None
-      else (hlc.dispense_stop_flow_rate if hlc is not None else 100.0)
+      else (
+        hlc.dispense_stop_flow_rate
+        if hlc is not None and hlc.dispense_stop_flow_rate is not None
+        else 100.0
+      )
     )
     resolved_flow = (
       flow_rate if flow_rate is not None else (hlc.dispense_flow_rate if hlc is not None else 100.0)

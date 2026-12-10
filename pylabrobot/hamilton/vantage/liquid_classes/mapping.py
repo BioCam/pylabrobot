@@ -219,7 +219,7 @@ vantage_mapping[(1000, False, False, False, Liquid.WATER, True, False)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=0.4,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -258,7 +258,7 @@ vantage_mapping[(1000, False, False, False, Liquid.WATER, False, False)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=2.0,
-  dispense_stop_flow_rate=0.4,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -368,7 +368,7 @@ vantage_mapping[(50, False, True, True, Liquid.DMSO, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=1.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -543,7 +543,7 @@ vantage_mapping[(50, False, True, True, Liquid.GLYCERIN80, False, True)] = (
   dispense_blow_out_volume=5.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=2.0,
-  dispense_stop_flow_rate=10.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -583,7 +583,7 @@ vantage_mapping[(50, False, True, True, Liquid.SERUM, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=200.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -634,7 +634,7 @@ vantage_mapping[(50, False, True, True, Liquid.SERUM, False, True)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.5,
-  dispense_stop_flow_rate=10.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -691,7 +691,7 @@ vantage_mapping[(50, False, True, True, Liquid.WATER, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=1.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -748,7 +748,7 @@ vantage_mapping[(50, False, True, False, Liquid.DMSO, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=1.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -921,7 +921,7 @@ vantage_mapping[(50, False, True, False, Liquid.GLYCERIN80, False, True)] = (
   dispense_blow_out_volume=5.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=2.0,
-  dispense_stop_flow_rate=10.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -961,7 +961,7 @@ vantage_mapping[(50, False, True, False, Liquid.SERUM, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=200.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -1011,7 +1011,7 @@ vantage_mapping[(50, False, True, False, Liquid.SERUM, False, True)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.5,
-  dispense_stop_flow_rate=10.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -1044,7 +1044,7 @@ vantage_mapping[(50, False, True, False, Liquid.WATER, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=1.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -1125,7 +1125,7 @@ vantage_mapping[(300, False, False, False, Liquid.ACETONITRIL80WATER20, True, Fa
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=50.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=200.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -1155,7 +1155,7 @@ vantage_mapping[(300, False, False, False, Liquid.WATER, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=1.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -1301,7 +1301,7 @@ vantage_mapping[(300, False, False, False, Liquid.DIMETHYLSULFOXID, True, False)
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=200.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -1349,7 +1349,7 @@ vantage_mapping[(300, False, False, False, Liquid.DIMETHYLSULFOXID, False, False
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.5,
-  dispense_stop_flow_rate=10.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -1537,7 +1537,7 @@ vantage_mapping[(300, False, False, False, Liquid.SERUM, True, False)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=200.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -1634,7 +1634,7 @@ vantage_mapping[(300, False, False, False, Liquid.SERUM, True, False)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=200.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -1733,7 +1733,7 @@ vantage_mapping[(300, False, False, False, Liquid.WATER, True, False)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=200.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -1786,7 +1786,7 @@ vantage_mapping[(300, False, False, False, Liquid.WATER, False, False)] = (
   dispense_blow_out_volume=3.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.5,
-  dispense_stop_flow_rate=0.4,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -1818,8 +1818,8 @@ vantage_mapping[(300, True, True, False, Liquid.DMSO, True, False)] = (
   dispense_blow_out_volume=7.5,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=120.0,
-  dispense_stop_back_volume=10.0,
+  dispense_stop_flow_rate=None,
+  dispense_stop_back_volume=None,
 )
 
 
@@ -1849,7 +1849,7 @@ vantage_mapping[(300, True, True, False, Liquid.DMSO, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -1911,8 +1911,8 @@ vantage_mapping[(300, True, True, False, Liquid.WATER, True, False)] = (
   dispense_blow_out_volume=7.5,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=200.0,
-  dispense_stop_back_volume=20.0,
+  dispense_stop_flow_rate=None,
+  dispense_stop_back_volume=None,
 )
 
 
@@ -1942,7 +1942,7 @@ vantage_mapping[(300, True, True, False, Liquid.WATER, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -1997,7 +1997,7 @@ vantage_mapping[(30, True, True, False, Liquid.DMSO, True, True)] = (
   dispense_blow_out_volume=3.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=20.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -2021,7 +2021,7 @@ vantage_mapping[(30, True, True, False, Liquid.DMSO, False, True)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=20.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -2045,7 +2045,7 @@ vantage_mapping[(30, True, True, False, Liquid.ETHANOL, True, True)] = (
   dispense_blow_out_volume=3.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=20.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -2069,7 +2069,7 @@ vantage_mapping[(30, True, True, False, Liquid.ETHANOL, False, True)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.5,
-  dispense_stop_flow_rate=20.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -2102,7 +2102,7 @@ vantage_mapping[(30, True, True, False, Liquid.GLYCERIN80, False, True)] = (
   dispense_blow_out_volume=2.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=2.0,
-  dispense_stop_flow_rate=20.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -2126,7 +2126,7 @@ vantage_mapping[(30, True, True, False, Liquid.WATER, True, True)] = (
   dispense_blow_out_volume=3.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=20.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -2150,7 +2150,7 @@ vantage_mapping[(30, True, True, False, Liquid.WATER, False, True)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.5,
-  dispense_stop_flow_rate=20.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -2183,7 +2183,7 @@ vantage_mapping[(30, True, True, False, Liquid.WATER, False, False)] = (
   dispense_blow_out_volume=15.0,
   dispense_swap_speed=100.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=5.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -2218,8 +2218,8 @@ vantage_mapping[(4000, False, True, False, Liquid.DMSO, True, False)] = (
   dispense_blow_out_volume=50.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=400.0,
-  dispense_stop_back_volume=20.0,
+  dispense_stop_flow_rate=None,
+  dispense_stop_back_volume=None,
 )
 
 
@@ -2251,7 +2251,7 @@ vantage_mapping[(4000, False, True, False, Liquid.DMSO, True, True)] = (
   dispense_blow_out_volume=50.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=400.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -2322,7 +2322,7 @@ vantage_mapping[(4000, False, True, False, Liquid.ETHANOL, True, False)] = (
   dispense_blow_out_volume=50.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -2355,7 +2355,7 @@ vantage_mapping[(4000, False, True, False, Liquid.ETHANOL, True, True)] = (
   dispense_blow_out_volume=50.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=30.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -2389,7 +2389,7 @@ vantage_mapping[(4000, False, True, False, Liquid.ETHANOL, False, True)] = (
   dispense_blow_out_volume=50.0,
   dispense_swap_speed=30.0,
   dispense_settling_time=1.0,
-  dispense_stop_flow_rate=30.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -2422,7 +2422,7 @@ vantage_mapping[(4000, False, True, False, Liquid.GLYCERIN80, True, True)] = (
   dispense_blow_out_volume=100.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=200.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -2456,7 +2456,7 @@ vantage_mapping[(4000, False, True, False, Liquid.GLYCERIN80, False, True)] = (
   dispense_blow_out_volume=70.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=1.0,
-  dispense_stop_flow_rate=10.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -2487,8 +2487,8 @@ vantage_mapping[(4000, False, True, False, Liquid.WATER, True, False)] = (
   dispense_blow_out_volume=50.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=400.0,
-  dispense_stop_back_volume=20.0,
+  dispense_stop_flow_rate=None,
+  dispense_stop_back_volume=None,
 )
 
 
@@ -2520,7 +2520,7 @@ vantage_mapping[(4000, False, True, False, Liquid.WATER, True, True)] = (
   dispense_blow_out_volume=50.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=400.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -2554,7 +2554,7 @@ vantage_mapping[(4000, False, True, False, Liquid.WATER, False, True)] = (
   dispense_blow_out_volume=10.0,
   dispense_swap_speed=5.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=500.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -2578,7 +2578,7 @@ vantage_mapping[(50, True, True, False, Liquid.DMSO, True, True)] = (
   dispense_blow_out_volume=3.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=20.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -2609,7 +2609,7 @@ vantage_mapping[(50, True, True, False, Liquid.DMSO, False, True)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=20.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -2640,7 +2640,7 @@ vantage_mapping[(50, True, True, False, Liquid.ETHANOL, True, True)] = (
   dispense_blow_out_volume=3.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=20.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -2672,7 +2672,7 @@ vantage_mapping[(50, True, True, False, Liquid.ETHANOL, False, True)] = (
   dispense_blow_out_volume=2.0,
   dispense_swap_speed=6.0,
   dispense_settling_time=0.5,
-  dispense_stop_flow_rate=20.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -2704,7 +2704,7 @@ vantage_mapping[(50, True, True, False, Liquid.GLYCERIN80, False, True)] = (
   dispense_blow_out_volume=10.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=2.0,
-  dispense_stop_flow_rate=20.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -2759,7 +2759,7 @@ vantage_mapping[(50, True, True, False, Liquid.WATER, False, True)] = (
   dispense_blow_out_volume=2.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.5,
-  dispense_stop_flow_rate=20.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -2793,7 +2793,7 @@ vantage_mapping[(50, True, True, False, Liquid.WATER, False, False)] = (
   dispense_blow_out_volume=15.0,
   dispense_swap_speed=100.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=5.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -2825,7 +2825,7 @@ vantage_mapping[(50, True, True, False, Liquid.DMSO, True, True)] = (
   dispense_blow_out_volume=3.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=20.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -2857,7 +2857,7 @@ vantage_mapping[(50, True, True, False, Liquid.DMSO, True, True)] = (
   dispense_blow_out_volume=5.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=20.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -2881,8 +2881,8 @@ vantage_mapping[(50, True, True, False, Liquid.DMSO, True, False)] = (
   dispense_blow_out_volume=3.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=20.0,
-  dispense_stop_back_volume=5.0,
+  dispense_stop_flow_rate=None,
+  dispense_stop_back_volume=None,
 )
 
 
@@ -2915,7 +2915,7 @@ vantage_mapping[(50, True, True, False, Liquid.DMSO, False, True)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.5,
-  dispense_stop_flow_rate=20.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -2947,7 +2947,7 @@ vantage_mapping[(50, True, True, False, Liquid.ETHANOL, True, True)] = (
   dispense_blow_out_volume=3.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=20.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -2979,7 +2979,7 @@ vantage_mapping[(50, True, True, False, Liquid.ETHANOL, True, True)] = (
   dispense_blow_out_volume=5.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=20.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -3003,8 +3003,8 @@ vantage_mapping[(50, True, True, False, Liquid.ETHANOL, True, False)] = (
   dispense_blow_out_volume=3.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=20.0,
-  dispense_stop_back_volume=2.0,
+  dispense_stop_flow_rate=None,
+  dispense_stop_back_volume=None,
 )
 
 
@@ -3037,7 +3037,7 @@ vantage_mapping[(50, True, True, False, Liquid.ETHANOL, False, True)] = (
   dispense_blow_out_volume=2.0,
   dispense_swap_speed=6.0,
   dispense_settling_time=0.5,
-  dispense_stop_flow_rate=20.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -3070,7 +3070,7 @@ vantage_mapping[(50, True, True, False, Liquid.GLYCERIN80, False, True)] = (
   dispense_blow_out_volume=10.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=2.0,
-  dispense_stop_flow_rate=20.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -3103,7 +3103,7 @@ vantage_mapping[(50, True, True, False, Liquid.WATER, True, True)] = (
   dispense_blow_out_volume=2.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -3136,7 +3136,7 @@ vantage_mapping[(50, True, True, False, Liquid.WATER, True, True)] = (
   dispense_blow_out_volume=5.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -3160,8 +3160,8 @@ vantage_mapping[(50, True, True, False, Liquid.WATER, True, False)] = (
   dispense_blow_out_volume=3.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
-  dispense_stop_back_volume=2.0,
+  dispense_stop_flow_rate=None,
+  dispense_stop_back_volume=None,
 )
 
 
@@ -3194,7 +3194,7 @@ vantage_mapping[(50, True, True, False, Liquid.WATER, False, True)] = (
   dispense_blow_out_volume=2.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.5,
-  dispense_stop_flow_rate=20.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -3229,7 +3229,7 @@ vantage_mapping[(50, True, True, False, Liquid.WATER, False, False)] = (
   dispense_blow_out_volume=15.0,
   dispense_swap_speed=100.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=5.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -3266,8 +3266,8 @@ vantage_mapping[(5000, False, True, False, Liquid.DMSO, True, False)] = (
   dispense_blow_out_volume=50.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=400.0,
-  dispense_stop_back_volume=20.0,
+  dispense_stop_flow_rate=None,
+  dispense_stop_back_volume=None,
 )
 
 
@@ -3300,7 +3300,7 @@ vantage_mapping[(5000, False, True, False, Liquid.DMSO, True, True)] = (
   dispense_blow_out_volume=50.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=400.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -3335,7 +3335,7 @@ vantage_mapping[(5000, False, True, False, Liquid.DMSO, False, True)] = (
   dispense_blow_out_volume=20.0,
   dispense_swap_speed=5.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=500.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -3374,7 +3374,7 @@ vantage_mapping[(5000, False, True, False, Liquid.ETHANOL, True, False)] = (
   dispense_blow_out_volume=50.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -3408,7 +3408,7 @@ vantage_mapping[(5000, False, True, False, Liquid.ETHANOL, True, True)] = (
   dispense_blow_out_volume=50.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=30.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -3443,7 +3443,7 @@ vantage_mapping[(5000, False, True, False, Liquid.ETHANOL, False, True)] = (
   dispense_blow_out_volume=50.0,
   dispense_swap_speed=30.0,
   dispense_settling_time=1.0,
-  dispense_stop_flow_rate=30.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -3477,7 +3477,7 @@ vantage_mapping[(5000, False, True, False, Liquid.GLYCERIN80, True, True)] = (
   dispense_blow_out_volume=100.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=200.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -3512,7 +3512,7 @@ vantage_mapping[(5000, False, True, False, Liquid.GLYCERIN80, False, True)] = (
   dispense_blow_out_volume=70.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=1.0,
-  dispense_stop_flow_rate=10.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -3544,8 +3544,8 @@ vantage_mapping[(5000, False, True, False, Liquid.WATER, True, False)] = (
   dispense_blow_out_volume=50.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=400.0,
-  dispense_stop_back_volume=20.0,
+  dispense_stop_flow_rate=None,
+  dispense_stop_back_volume=None,
 )
 
 
@@ -3578,7 +3578,7 @@ vantage_mapping[(5000, False, True, False, Liquid.WATER, True, True)] = (
   dispense_blow_out_volume=50.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=400.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -3613,7 +3613,7 @@ vantage_mapping[(5000, False, True, False, Liquid.WATER, False, True)] = (
   dispense_blow_out_volume=20.0,
   dispense_swap_speed=5.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=500.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -3647,7 +3647,7 @@ vantage_mapping[(1000, False, False, False, Liquid.WATER, True, False)] = (
   dispense_blow_out_volume=50.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=350.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -3680,7 +3680,7 @@ vantage_mapping[(1000, False, False, False, Liquid.WATER, True, True)] = (
   dispense_blow_out_volume=50.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=350.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -3744,7 +3744,7 @@ vantage_mapping[(1000, False, False, False, Liquid.WATER, False, False)] = (
   dispense_blow_out_volume=20.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=1.0,
-  dispense_stop_flow_rate=5.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -3774,7 +3774,7 @@ vantage_mapping[(1000, False, False, False, Liquid.WATER, False, True)] = (
   dispense_blow_out_volume=20.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=1.0,
-  dispense_stop_flow_rate=5.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -3836,7 +3836,7 @@ vantage_mapping[(1000, False, True, False, Liquid.ACETONITRILE, True, True)] = (
   dispense_blow_out_volume=50.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=250.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -3969,7 +3969,7 @@ vantage_mapping[(1000, False, True, False, Liquid.BLOOD, True, False)] = (
   dispense_blow_out_volume=50.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=300.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -3999,7 +3999,7 @@ vantage_mapping[(1000, True, True, True, Liquid.DMSO, True, True)] = (
   dispense_blow_out_volume=40.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=250.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -4059,7 +4059,7 @@ vantage_mapping[(1000, True, True, True, Liquid.WATER, True, True)] = (
   dispense_blow_out_volume=40.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=250.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -4175,7 +4175,7 @@ vantage_mapping[(1000, False, True, True, Liquid.DMSO, True, False)] = (
   dispense_blow_out_volume=40.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=250.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -4209,7 +4209,7 @@ vantage_mapping[(1000, False, True, True, Liquid.DMSO, True, True)] = (
   dispense_blow_out_volume=40.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=250.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -4473,7 +4473,7 @@ vantage_mapping[(1000, False, True, True, Liquid.ETHANOL, False, False)] = (
   dispense_blow_out_volume=10.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=5.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -4506,7 +4506,7 @@ vantage_mapping[(1000, False, True, True, Liquid.ETHANOL, False, True)] = (
   dispense_blow_out_volume=10.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=5.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -4573,7 +4573,7 @@ vantage_mapping[(1000, False, True, True, Liquid.GLYCERIN80, True, False)] = (
   dispense_blow_out_volume=50.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=250.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -4607,7 +4607,7 @@ vantage_mapping[(1000, False, True, True, Liquid.GLYCERIN80, True, True)] = (
   dispense_blow_out_volume=50.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=250.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -4641,7 +4641,7 @@ vantage_mapping[(1000, False, True, True, Liquid.GLYCERIN80, False, False)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=1.0,
-  dispense_stop_flow_rate=5.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -4674,7 +4674,7 @@ vantage_mapping[(1000, False, True, True, Liquid.GLYCERIN80, False, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=1.0,
-  dispense_stop_flow_rate=5.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -4777,8 +4777,8 @@ vantage_mapping[(1000, False, True, True, Liquid.SERUM, True, False)] = (
   dispense_blow_out_volume=50.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=300.0,
-  dispense_stop_back_volume=10.0,
+  dispense_stop_flow_rate=None,
+  dispense_stop_back_volume=None,
 )
 
 
@@ -4811,7 +4811,7 @@ vantage_mapping[(1000, False, True, True, Liquid.SERUM, True, False)] = (
   dispense_blow_out_volume=40.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=250.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -4844,7 +4844,7 @@ vantage_mapping[(1000, False, True, True, Liquid.SERUM, True, True)] = (
   dispense_blow_out_volume=40.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=250.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -5042,8 +5042,8 @@ vantage_mapping[(1000, False, True, True, Liquid.WATER, True, False)] = (
   dispense_blow_out_volume=50.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=200.0,
-  dispense_stop_back_volume=10.0,
+  dispense_stop_flow_rate=None,
+  dispense_stop_back_volume=None,
 )
 
 
@@ -5076,7 +5076,7 @@ vantage_mapping[(1000, False, True, True, Liquid.WATER, True, False)] = (
   dispense_blow_out_volume=40.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=250.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -5109,7 +5109,7 @@ vantage_mapping[(1000, False, True, True, Liquid.WATER, True, True)] = (
   dispense_blow_out_volume=40.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=250.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -5271,8 +5271,8 @@ vantage_mapping[(1000, True, True, False, Liquid.DMSO, True, False)] = (
   dispense_blow_out_volume=40.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=250.0,
-  dispense_stop_back_volume=20.0,
+  dispense_stop_flow_rate=None,
+  dispense_stop_back_volume=None,
 )
 
 
@@ -5301,7 +5301,7 @@ vantage_mapping[(1000, True, True, False, Liquid.DMSO, True, True)] = (
   dispense_blow_out_volume=40.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=250.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -5363,8 +5363,8 @@ vantage_mapping[(1000, True, True, False, Liquid.ETHANOL, True, False)] = (
   dispense_blow_out_volume=10.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=400.0,
-  dispense_stop_back_volume=10.0,
+  dispense_stop_flow_rate=None,
+  dispense_stop_back_volume=None,
 )
 
 
@@ -5393,7 +5393,7 @@ vantage_mapping[(1000, True, True, False, Liquid.ETHANOL, True, True)] = (
   dispense_blow_out_volume=10.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=250.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -5424,7 +5424,7 @@ vantage_mapping[(1000, True, True, False, Liquid.ETHANOL, False, True)] = (
   dispense_blow_out_volume=5.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=5.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -5454,7 +5454,7 @@ vantage_mapping[(1000, True, True, False, Liquid.GLYCERIN80, False, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=1.0,
-  dispense_stop_flow_rate=5.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -5484,8 +5484,8 @@ vantage_mapping[(1000, True, True, False, Liquid.WATER, True, False)] = (
   dispense_blow_out_volume=40.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=250.0,
-  dispense_stop_back_volume=10.0,
+  dispense_stop_flow_rate=None,
+  dispense_stop_back_volume=None,
 )
 
 
@@ -5514,7 +5514,7 @@ vantage_mapping[(1000, True, True, False, Liquid.WATER, True, True)] = (
   dispense_blow_out_volume=40.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=250.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -5663,7 +5663,7 @@ vantage_mapping[(1000, False, True, False, Liquid.DMSO, True, True)] = (
   dispense_blow_out_volume=40.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=250.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -5856,7 +5856,7 @@ vantage_mapping[(1000, False, True, False, Liquid.ETHANOL, False, True)] = (
   dispense_blow_out_volume=10.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=5.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -5922,7 +5922,7 @@ vantage_mapping[(1000, False, True, False, Liquid.GLYCERIN80, True, True)] = (
   dispense_blow_out_volume=50.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=250.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -5955,7 +5955,7 @@ vantage_mapping[(1000, False, True, False, Liquid.GLYCERIN80, False, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=1.0,
-  dispense_stop_flow_rate=5.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -6056,7 +6056,7 @@ vantage_mapping[(1000, False, True, False, Liquid.SERUM, True, True)] = (
   dispense_blow_out_volume=40.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=250.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -6218,7 +6218,7 @@ vantage_mapping[(1000, False, True, False, Liquid.WATER, True, True)] = (
   dispense_blow_out_volume=40.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=250.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -6354,7 +6354,7 @@ vantage_mapping[(10, False, False, False, Liquid.DNA_TRIS_EDTA, True, False)] = 
   dispense_swap_speed=2.0,
   dispense_settling_time=2.0,
   dispense_stop_flow_rate=100.0,
-  dispense_stop_back_volume=0.5,
+  dispense_stop_back_volume=None,
 )
 
 
@@ -6449,7 +6449,7 @@ vantage_mapping[(10, False, False, False, Liquid.WATER, True, False)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=150.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -6480,7 +6480,7 @@ vantage_mapping[(10, False, False, False, Liquid.WATER, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=150.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -6637,7 +6637,7 @@ vantage_mapping[(10, True, True, True, Liquid.DMSO, False, True)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=4.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=25.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -6661,7 +6661,7 @@ vantage_mapping[(10, True, True, True, Liquid.DMSO, False, False)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=4.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=25.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -6685,7 +6685,7 @@ vantage_mapping[(10, True, True, True, Liquid.WATER, False, True)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=25.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -6829,7 +6829,7 @@ vantage_mapping[(10, False, True, True, Liquid.ETHANOL, False, False)] = (
   dispense_blow_out_volume=3.0,
   dispense_swap_speed=50.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=10.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -6853,7 +6853,7 @@ vantage_mapping[(10, False, True, True, Liquid.ETHANOL, False, True)] = (
   dispense_blow_out_volume=3.0,
   dispense_swap_speed=50.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=50.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -6910,7 +6910,7 @@ vantage_mapping[(10, False, True, True, Liquid.GLYCERIN, False, False)] = (
   dispense_blow_out_volume=5.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=1.0,
-  dispense_stop_flow_rate=2.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -6934,7 +6934,7 @@ vantage_mapping[(10, False, True, True, Liquid.GLYCERIN80, False, True)] = (
   dispense_blow_out_volume=5.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=2.0,
-  dispense_stop_flow_rate=2.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -7070,7 +7070,7 @@ vantage_mapping[(10, False, True, False, Liquid.PLASMA, False, False)] = (
   dispense_blow_out_volume=0.5,
   dispense_swap_speed=2.0,
   dispense_settling_time=1.0,
-  dispense_stop_flow_rate=10.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -7101,7 +7101,7 @@ vantage_mapping[(10, False, True, False, Liquid.PLASMA, False, True)] = (
   dispense_blow_out_volume=0.5,
   dispense_swap_speed=2.0,
   dispense_settling_time=1.0,
-  dispense_stop_flow_rate=10.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -7173,7 +7173,7 @@ vantage_mapping[(10, False, True, False, Liquid.SERUM, False, False)] = (
   dispense_blow_out_volume=0.5,
   dispense_swap_speed=2.0,
   dispense_settling_time=1.0,
-  dispense_stop_flow_rate=10.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -7204,7 +7204,7 @@ vantage_mapping[(10, False, True, False, Liquid.SERUM, False, True)] = (
   dispense_blow_out_volume=0.5,
   dispense_swap_speed=2.0,
   dispense_settling_time=1.0,
-  dispense_stop_flow_rate=10.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -7252,7 +7252,7 @@ vantage_mapping[(10, True, True, False, Liquid.DMSO, False, True)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=4.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=25.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -7276,7 +7276,7 @@ vantage_mapping[(10, True, True, False, Liquid.WATER, False, True)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=1.0,
-  dispense_stop_flow_rate=25.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -7300,7 +7300,7 @@ vantage_mapping[(10, True, True, False, Liquid.DMSO, False, True)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=4.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=25.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -7324,7 +7324,7 @@ vantage_mapping[(10, True, True, False, Liquid.DMSO, False, False)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=4.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=25.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -7348,7 +7348,7 @@ vantage_mapping[(10, True, True, False, Liquid.WATER, False, True)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=25.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -7524,7 +7524,7 @@ vantage_mapping[(10, False, True, False, Liquid.ETHANOL, False, False)] = (
   dispense_blow_out_volume=3.0,
   dispense_swap_speed=50.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=10.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -7548,7 +7548,7 @@ vantage_mapping[(10, False, True, False, Liquid.ETHANOL, False, True)] = (
   dispense_blow_out_volume=3.0,
   dispense_swap_speed=50.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=50.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -7605,7 +7605,7 @@ vantage_mapping[(10, False, True, False, Liquid.GLYCERIN, False, False)] = (
   dispense_blow_out_volume=5.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=1.0,
-  dispense_stop_flow_rate=2.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -7662,7 +7662,7 @@ vantage_mapping[(10, True, True, False, Liquid.WATER, False, False)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=25.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -7686,7 +7686,7 @@ vantage_mapping[(10, True, True, False, Liquid.WATER, False, True)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=25.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -7832,7 +7832,7 @@ vantage_mapping[(300, True, True, True, Liquid.DMSO, True, True)] = (
   dispense_blow_out_volume=20.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -7864,7 +7864,7 @@ vantage_mapping[(300, True, True, True, Liquid.DMSO, False, True)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=10.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -7939,7 +7939,7 @@ vantage_mapping[(300, True, True, True, Liquid.WATER, True, True)] = (
   dispense_blow_out_volume=20.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=1.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -8038,7 +8038,7 @@ vantage_mapping[(300, True, True, True, Liquid.DMSO, True, True)] = (
   dispense_blow_out_volume=10.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -8071,7 +8071,7 @@ vantage_mapping[(300, True, True, True, Liquid.DMSO, False, True)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=10.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -8176,7 +8176,7 @@ vantage_mapping[(300, True, True, True, Liquid.ETHANOL, False, True)] = (
   dispense_blow_out_volume=2.0,
   dispense_swap_speed=50.0,
   dispense_settling_time=1.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -8282,7 +8282,7 @@ vantage_mapping[(300, True, True, True, Liquid.WATER, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=200.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -8388,7 +8388,7 @@ vantage_mapping[(300, True, True, False, Liquid.DMSO, True, True)] = (
   dispense_blow_out_volume=10.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -8420,7 +8420,7 @@ vantage_mapping[(300, True, True, False, Liquid.DMSO, False, True)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=10.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -8493,7 +8493,7 @@ vantage_mapping[(300, True, True, False, Liquid.ETHANOL, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -8524,7 +8524,7 @@ vantage_mapping[(300, True, True, False, Liquid.ETHANOL, False, True)] = (
   dispense_blow_out_volume=2.0,
   dispense_swap_speed=50.0,
   dispense_settling_time=2.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -8631,7 +8631,7 @@ vantage_mapping[(300, True, True, False, Liquid.WATER, True, True)] = (
   dispense_blow_out_volume=50.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=200.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -8730,7 +8730,7 @@ vantage_mapping[(300, True, True, False, Liquid.DMSO, True, True)] = (
   dispense_blow_out_volume=10.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -8763,7 +8763,7 @@ vantage_mapping[(300, True, True, False, Liquid.DMSO, False, True)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=10.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -8869,7 +8869,7 @@ vantage_mapping[(300, True, True, False, Liquid.ETHANOL, False, True)] = (
   dispense_blow_out_volume=2.0,
   dispense_swap_speed=50.0,
   dispense_settling_time=1.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -8969,7 +8969,7 @@ vantage_mapping[(300, True, True, False, Liquid.SERUM, True, True)] = (
   dispense_blow_out_volume=10.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -9002,7 +9002,7 @@ vantage_mapping[(300, True, True, False, Liquid.SERUM, False, True)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=10.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -9076,7 +9076,7 @@ vantage_mapping[(300, True, True, False, Liquid.WATER, True, True)] = (
   dispense_blow_out_volume=50.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=200.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -9141,7 +9141,7 @@ vantage_mapping[(300, False, False, False, Liquid.WATER, True, False)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=250.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -9171,7 +9171,7 @@ vantage_mapping[(300, False, False, False, Liquid.WATER, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=250.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -9705,7 +9705,7 @@ vantage_mapping[(300, True, True, True, Liquid.DMSO, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -9765,7 +9765,7 @@ vantage_mapping[(300, True, True, True, Liquid.WATER, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -9825,7 +9825,7 @@ vantage_mapping[(300, True, True, True, Liquid.DMSO, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -9946,7 +9946,7 @@ vantage_mapping[(300, True, True, True, Liquid.WATER, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -10115,7 +10115,7 @@ vantage_mapping[(300, False, True, True, Liquid.DMSO, True, False)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -10146,7 +10146,7 @@ vantage_mapping[(300, False, True, True, Liquid.DMSO, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -10391,7 +10391,7 @@ vantage_mapping[(300, False, True, True, Liquid.GLYCERIN, True, False)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -10423,7 +10423,7 @@ vantage_mapping[(300, False, True, True, Liquid.GLYCERIN80, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=20.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -10579,8 +10579,8 @@ vantage_mapping[(300, False, True, True, Liquid.SERUM, True, False)] = (
   dispense_blow_out_volume=50.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=250.0,
-  dispense_stop_back_volume=10.0,
+  dispense_stop_flow_rate=None,
+  dispense_stop_back_volume=None,
 )
 
 
@@ -10611,7 +10611,7 @@ vantage_mapping[(300, False, True, True, Liquid.SERUM, True, False)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -10642,7 +10642,7 @@ vantage_mapping[(300, False, True, True, Liquid.SERUM, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -10812,7 +10812,7 @@ vantage_mapping[(300, False, True, True, Liquid.WATER, True, False)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -10843,7 +10843,7 @@ vantage_mapping[(300, False, True, True, Liquid.WATER, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -11081,7 +11081,7 @@ vantage_mapping[(300, False, True, False, Liquid.METHANOL, False, False)] = (
   dispense_blow_out_volume=50.0,
   dispense_swap_speed=50.0,
   dispense_settling_time=1.0,
-  dispense_stop_flow_rate=5.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -11129,7 +11129,7 @@ vantage_mapping[(300, False, True, False, Liquid.OCTANOL, True, False)] = (
   dispense_blow_out_volume=50.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -11234,7 +11234,7 @@ vantage_mapping[(300, False, True, False, Liquid.PBS_BUFFER, False, False)] = (
   dispense_blow_out_volume=5.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=1.0,
-  dispense_stop_flow_rate=5.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -11282,7 +11282,7 @@ vantage_mapping[(300, False, True, False, Liquid.PLASMA, True, False)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -11313,7 +11313,7 @@ vantage_mapping[(300, False, True, False, Liquid.PLASMA, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -11476,8 +11476,8 @@ vantage_mapping[(300, True, True, False, Liquid.DMSO, True, False)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=200.0,
-  dispense_stop_back_volume=20.0,
+  dispense_stop_flow_rate=None,
+  dispense_stop_back_volume=None,
 )
 
 
@@ -11506,7 +11506,7 @@ vantage_mapping[(300, True, True, False, Liquid.DMSO, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -11566,8 +11566,8 @@ vantage_mapping[(300, True, True, False, Liquid.WATER, True, False)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=200.0,
-  dispense_stop_back_volume=10.0,
+  dispense_stop_flow_rate=None,
+  dispense_stop_back_volume=None,
 )
 
 
@@ -11596,7 +11596,7 @@ vantage_mapping[(300, True, True, False, Liquid.WATER, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -11656,7 +11656,7 @@ vantage_mapping[(300, True, True, False, Liquid.DMSO, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -11777,7 +11777,7 @@ vantage_mapping[(300, True, True, False, Liquid.WATER, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -11977,7 +11977,7 @@ vantage_mapping[(300, False, True, False, Liquid.DMSO, True, False)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -12008,7 +12008,7 @@ vantage_mapping[(300, False, True, False, Liquid.DMSO, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -12257,7 +12257,7 @@ vantage_mapping[(300, False, True, False, Liquid.GLYCERIN, True, False)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -12289,7 +12289,7 @@ vantage_mapping[(300, False, True, False, Liquid.GLYCERIN80, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=20.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -12448,8 +12448,8 @@ vantage_mapping[(300, False, True, False, Liquid.SERUM, True, False)] = (
   dispense_blow_out_volume=50.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=250.0,
-  dispense_stop_back_volume=10.0,
+  dispense_stop_flow_rate=None,
+  dispense_stop_back_volume=None,
 )
 
 
@@ -12480,7 +12480,7 @@ vantage_mapping[(300, False, True, False, Liquid.SERUM, True, False)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -12511,7 +12511,7 @@ vantage_mapping[(300, False, True, False, Liquid.SERUM, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -12716,7 +12716,7 @@ vantage_mapping[(300, False, True, False, Liquid.WATER, True, False)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -12746,7 +12746,7 @@ vantage_mapping[(300, True, True, False, Liquid.WATER, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -12807,7 +12807,7 @@ vantage_mapping[(300, False, True, False, Liquid.WATER, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -13046,7 +13046,7 @@ vantage_mapping[(50, True, True, True, Liquid.DMSO, True, True)] = (
   dispense_blow_out_volume=10.0,
   dispense_swap_speed=4.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=200.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -13077,7 +13077,7 @@ vantage_mapping[(50, True, True, True, Liquid.DMSO, False, True)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=1.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -13101,7 +13101,7 @@ vantage_mapping[(50, True, True, True, Liquid.WATER, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -13132,7 +13132,7 @@ vantage_mapping[(50, True, True, True, Liquid.WATER, False, True)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=1.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -13156,7 +13156,7 @@ vantage_mapping[(50, True, True, True, Liquid.DMSO, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -13187,7 +13187,7 @@ vantage_mapping[(50, True, True, True, Liquid.DMSO, False, True)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.5,
-  dispense_stop_flow_rate=1.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -13211,7 +13211,7 @@ vantage_mapping[(50, True, True, True, Liquid.WATER, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -13242,7 +13242,7 @@ vantage_mapping[(50, True, True, True, Liquid.WATER, False, True)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=1.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -13266,7 +13266,7 @@ vantage_mapping[(50, False, True, True, Liquid.DMSO, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=4.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -13297,7 +13297,7 @@ vantage_mapping[(50, False, True, True, Liquid.DMSO, False, True)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=1.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -13321,7 +13321,7 @@ vantage_mapping[(50, False, True, True, Liquid.ETHANOL, True, True)] = (
   dispense_blow_out_volume=50.0,
   dispense_swap_speed=4.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=1.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -13352,7 +13352,7 @@ vantage_mapping[(50, False, True, True, Liquid.ETHANOL, False, True)] = (
   dispense_blow_out_volume=2.0,
   dispense_swap_speed=50.0,
   dispense_settling_time=0.5,
-  dispense_stop_flow_rate=50.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -13383,7 +13383,7 @@ vantage_mapping[(50, False, True, True, Liquid.GLYCERIN80, False, True)] = (
   dispense_blow_out_volume=3.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=2.0,
-  dispense_stop_flow_rate=1.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -13407,7 +13407,7 @@ vantage_mapping[(50, False, True, True, Liquid.SERUM, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -13438,7 +13438,7 @@ vantage_mapping[(50, False, True, True, Liquid.SERUM, False, True)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=1.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -13462,7 +13462,7 @@ vantage_mapping[(50, False, True, True, Liquid.WATER, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=4.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -13493,7 +13493,7 @@ vantage_mapping[(50, False, True, True, Liquid.WATER, False, True)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=1.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -13517,7 +13517,7 @@ vantage_mapping[(50, True, True, False, Liquid.DMSO, True, True)] = (
   dispense_blow_out_volume=10.0,
   dispense_swap_speed=4.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=200.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -13548,7 +13548,7 @@ vantage_mapping[(50, True, True, False, Liquid.DMSO, False, True)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=1.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -13572,7 +13572,7 @@ vantage_mapping[(50, True, True, False, Liquid.WATER, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -13603,7 +13603,7 @@ vantage_mapping[(50, True, True, False, Liquid.WATER, False, True)] = (
   dispense_blow_out_volume=5.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=3.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -13627,7 +13627,7 @@ vantage_mapping[(50, True, True, False, Liquid.DMSO, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -13658,7 +13658,7 @@ vantage_mapping[(50, True, True, False, Liquid.DMSO, False, True)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.5,
-  dispense_stop_flow_rate=1.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -13682,7 +13682,7 @@ vantage_mapping[(50, True, True, False, Liquid.WATER, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -13713,7 +13713,7 @@ vantage_mapping[(50, True, True, False, Liquid.WATER, False, True)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=1.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -13769,7 +13769,7 @@ vantage_mapping[(50, False, True, False, Liquid.DMSO, True, True)] = (
   dispense_blow_out_volume=10.0,
   dispense_swap_speed=4.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=200.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -13800,7 +13800,7 @@ vantage_mapping[(50, False, True, False, Liquid.DMSO, False, True)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=1.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -13824,7 +13824,7 @@ vantage_mapping[(50, False, True, False, Liquid.ETHANOL, True, True)] = (
   dispense_blow_out_volume=50.0,
   dispense_swap_speed=4.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=1.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -13855,7 +13855,7 @@ vantage_mapping[(50, False, True, False, Liquid.ETHANOL, False, True)] = (
   dispense_blow_out_volume=2.0,
   dispense_swap_speed=50.0,
   dispense_settling_time=0.5,
-  dispense_stop_flow_rate=50.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -13886,7 +13886,7 @@ vantage_mapping[(50, False, True, False, Liquid.GLYCERIN80, False, True)] = (
   dispense_blow_out_volume=2.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=2.0,
-  dispense_stop_flow_rate=1.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -13910,7 +13910,7 @@ vantage_mapping[(50, False, True, False, Liquid.SERUM, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -13941,7 +13941,7 @@ vantage_mapping[(50, False, True, False, Liquid.SERUM, False, True)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=1.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -13965,7 +13965,7 @@ vantage_mapping[(50, False, True, False, Liquid.WATER, True, True)] = (
   dispense_blow_out_volume=30.0,
   dispense_swap_speed=1.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=100.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )
 
@@ -13996,6 +13996,6 @@ vantage_mapping[(50, False, True, False, Liquid.WATER, False, True)] = (
   dispense_blow_out_volume=1.0,
   dispense_swap_speed=2.0,
   dispense_settling_time=0.0,
-  dispense_stop_flow_rate=1.0,
+  dispense_stop_flow_rate=None,
   dispense_stop_back_volume=0.0,
 )

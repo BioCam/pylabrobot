@@ -2025,8 +2025,8 @@ class Head96(Head):
     flow_rate: Optional[float] = None,
     *,
     hamilton_liquid_class: Optional[HamiltonLiquidClass] = None,
-    jet: bool = False,
-    blow_out: bool = False,
+    jet: Optional[bool] = None,
+    blow_out: Optional[bool] = None,
     piston_volume: Optional[float] = None,
     lld_sensor: Literal["A1 or B2", "G11 or H12", "any", "all"] = "any",
     search_speed: float = 10.0,
@@ -2068,9 +2068,13 @@ class Head96(Head):
       lld_mode: OFF, or CAPACITIVE to find the surface first; the head has no other. OFF when
         None; CAPACITIVE under `auto_surface_following`.
       flow_rate: in uL/s. The class's, else 100.0, when None.
-      hamilton_liquid_class: looked up for the tip, water, `jet` and `blow_out` when None.
-      jet: whether the later dispense is a jet, for the lookup.
-      blow_out: whether the later dispense blows out, for the lookup.
+      hamilton_liquid_class: looked up for the tip and water when None: the jet class without
+        blow-out, the one a plain `dispense` looks up. Give a dispense that sets a settling time,
+        pull-out, post-mix or blow-out air the same class.
+      jet: deprecated, give `hamilton_liquid_class`. Until removed, whether the later dispense is
+        a jet, for the lookup.
+      blow_out: deprecated, give `hamilton_liquid_class`. Until removed, whether the later
+        dispense blows out, for the lookup.
       piston_volume: what the piston draws per channel, in uL, as given.
       lld_sensor: which cLLD sensors trigger, under CAPACITIVE.
       search_speed: of the driver's own search, in mm/s.
@@ -2091,7 +2095,9 @@ class Head96(Head):
       second_section_ratio: that section's bottom to top ratio, in tenths.
       settling_time: wait in the liquid, in s. The class's, else 0.0, when None.
       swap_speed: speed of leaving the liquid, in mm/s. The class's, else 100.0, when None.
-      pull_out_distance_transport_air: rise before drawing transport air, in mm.
+      pull_out_distance_transport_air: rise at the swap speed before drawing transport air, in
+        mm. The class's, else 0.0, when None; 10.0 where the deprecated `jet` or `blow_out` is
+        given, as on main.
       transport_air_volume: air drawn after the liquid, in uL. The class's, else 0.0, when None.
       limit_curve_index: TADM limit curve, 0 for none.
       minimum_traverse_height_start: tip bottom height to travel at, in mm.
@@ -2108,6 +2114,16 @@ class Head96(Head):
         functions under CAPACITIVE or auto surface following, or no liquid found.
       TypeError: A tip that is not a Hamilton tip.
     """
+    for name, flag in (("jet", jet), ("blow_out", blow_out)):
+      if flag is not None:
+        warnings.warn(
+          f"`{name}` is deprecated, give `hamilton_liquid_class`: a plain dispense looks up the "
+          "jet class without blow-out, as the aspirate now does.",
+          DeprecationWarning,
+          stacklevel=2,
+        )
+    # The deprecated flags keep main's lookup and pull-out until they go.
+    flags_decide = jet is not None or blow_out is not None
     lld_mode = self._get_lld_mode(
       lld_mode, auto_surface_following, surface_following_distance, liquid_height
     )
@@ -2132,7 +2148,13 @@ class Head96(Head):
     tips = self._get_mounted_tips()
     tip = next(t for t in tips if t is not None)
     liquid, drawn, hlc = self._get_liquid_and_piston_volume(
-      tip, volume, piston_volume, hamilton_liquid_class, jet, blow_out, "drawn"
+      tip,
+      volume,
+      piston_volume,
+      hamilton_liquid_class,
+      bool(jet) if flags_decide else True,
+      bool(blow_out),
+      "drawn",
     )
 
     def by_class(name: str, given: Optional[float]) -> Optional[float]:
@@ -2150,6 +2172,18 @@ class Head96(Head):
     pre_wetting_volume = by_class("pre_wetting_volumes", pre_wetting_volume)
     settling_time = by_class("settling_times", settling_time)
     swap_speed = by_class("swap_speeds", swap_speed)
+    pull_out = by_class("pull_out_distances_transport_air", pull_out_distance_transport_air)
+    # What the call gives over its class is checked as a class's own values are; a searched head
+    # goes into the liquid after its search, so its swap speed is not held to its pull-out.
+    try:
+      HamiltonLiquidClass.check_rules(
+        aspiration_swap_speed=None if searched else swap_speed,
+        aspiration_pull_out_distance=pull_out,
+      )
+    except ValueError as error:
+      raise ValueError(f"given or from its class: {error}") from None
+    if pull_out is None:
+      pull_out = 10.0 if flags_decide else 0.0
     transport_air = by_class("transport_air_volumes", transport_air_volume) or 0.0
     # The command draws its blow-out air first; a searched head starts with its tips on the
     # liquid, so its air is drawn beforehand, at the traverse height.
@@ -2242,7 +2276,7 @@ class Head96(Head):
           second_section_ratio=second_section_ratio,
           settling_time=settling_time,
           swap_speed=swap_speed,
-          pull_out_distance_transport_air=pull_out_distance_transport_air,
+          pull_out_distance_transport_air=pull_out,
           transport_air_volume=transport_air,
           limit_curve_index=limit_curve_index,
           minimum_traverse_height_end=minimum_traverse_height_end,
@@ -2812,26 +2846,35 @@ class Head96(Head):
     blow_out_air = by_class("blow_out_air_volumes", blow_out_air_volume) or 0.0
     settling_time = by_class("settling_times", settling_time)
     swap_speed = by_class("swap_speeds", swap_speed)
-    pull_out = by_class("pull_out_distances_transport_air", pull_out_distance_transport_air)
-    if pull_out is None:
-      pull_out = 10.0 if flags_decide else 0.0
+    rise = by_class("pull_out_distances_transport_air", pull_out_distance_transport_air)
+    pull_out = (10.0 if flags_decide else 0.0) if rise is None else rise
     if blow_out is None:
       # A looked-up class's air leaves the mode as it was.
       blow_out = (
         blow_out_air_volume is not None or hamilton_liquid_class is not None
       ) and blow_out_air > 0
     mode = self._get_dispensing_mode(not at_surface, blow_out, empty)
-    # A looked-up class beside `empty` is no class for it: dm4 ends at 0 whatever stop-back it
-    # carries.
+    # What the call gives over its class is checked as a class's own values are, but for the
+    # cut-off speed, which the 96-head ignores in every mode. The deprecated flags keep main's
+    # mode and stop-back until they go; a looked-up class beside `empty` is no class for it, and
+    # dm4 ends at 0 whatever stop-back it carries.
     looked_up = hamilton_liquid_class is None and volume is not None
-    if stop_back > 0 and not (empty and looked_up and stop_back_volume is None):
-      from_values = (mode in (1, 3) and not blow_out_given) or (at_surface and not flags_decide)
-      if empty or from_values:
-        raise ValueError(
-          f"stop_back_volume={stop_back}, given or from its class: a stop-back runs only without "
-          "blow-out air, a settling time, a pull-out distance, a post-mix or empty; give "
-          "stop_back_volume=0.0"
-        )
+    if not (empty and looked_up and stop_back_volume is None):
+      try:
+        if stop_back > 0 and (empty or (post_mix is not None and not flags_decide)):
+          raise ValueError(f"a stop-back of {stop_back} uL runs only without a post-mix or empty")
+        if not empty:
+          HamiltonLiquidClass.check_rules(
+            dispense_stop_back_volume=stop_back,
+            dispense_blow_out_volume=(
+              blow_out_air if mode in (1, 3) and not blow_out_given else None
+            ),
+            dispense_settling_time=None if flags_decide else settling_time,
+            dispense_pull_out_distance=None if flags_decide else rise,
+            dispense_swap_speed=None if searched else swap_speed,
+          )
+      except ValueError as error:
+        raise ValueError(f"given or from its class: {error}") from None
 
     channels = [channel for channel, t in enumerate(tips) if t is not None]
     tipped = [cast(HamiltonTip, tips[channel]) for channel in channels]

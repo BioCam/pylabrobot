@@ -7338,8 +7338,7 @@ class Pipettes:
     stop_back_volumes = by_class("stop_back_volumes", stop_back_volumes)
     settling_times = by_class("settling_times", settling_times)
     swap_speeds = by_class("swap_speeds", swap_speeds)
-    if cut_off_speeds is None and classes is not None:
-      cut_off_speeds = [hlc.dispense_stop_flow_rate for hlc in classes]
+    cut_off_speeds = by_class("cut_off_speeds", cut_off_speeds)
     modes = self._get_lld_modes(
       containers,
       lld_mode,

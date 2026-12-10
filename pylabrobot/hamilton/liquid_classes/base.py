@@ -4,12 +4,26 @@ from typing import Any, Dict, Optional
 from pylabrobot.serializer import SerializableMixin
 from pylabrobot.utils.interpolation import interpolate_1d
 
+# The values `check_rules` checks, by their attribute names.
+_CHECKED_ATTRIBUTES = (
+  "aspiration_swap_speed",
+  "aspiration_pull_out_distance",
+  "dispense_blow_out_volume",
+  "dispense_swap_speed",
+  "dispense_settling_time",
+  "dispense_stop_flow_rate",
+  "dispense_stop_back_volume",
+  "dispense_pull_out_distance",
+)
+
 
 class HamiltonLiquidClass(SerializableMixin):
   """A Hamilton liquid class.
 
   `aspiration_pull_out_distance` and `dispense_pull_out_distance` are the rise before drawing
-  transport air, in mm; None leaves the driver's default. `dispense_mode` is deprecated and
+  transport air, in mm; None leaves the driver's default, as does a None stop-back volume or
+  cut-off speed (`dispense_stop_flow_rate`). `check_rules` refuses values the firmware ignores, when
+  the class is made and when one of them is changed later. `dispense_mode` is deprecated and
   ignored: the dispense's values pick the mode.
   """
 
@@ -31,8 +45,8 @@ class HamiltonLiquidClass(SerializableMixin):
     dispense_blow_out_volume: float,
     dispense_swap_speed: float,
     dispense_settling_time: float,
-    dispense_stop_flow_rate: float,
-    dispense_stop_back_volume: float,
+    dispense_stop_flow_rate: Optional[float],
+    dispense_stop_back_volume: Optional[float],
     aspiration_pull_out_distance: Optional[float] = None,
     dispense_pull_out_distance: Optional[float] = None,
   ):
@@ -58,6 +72,71 @@ class HamiltonLiquidClass(SerializableMixin):
     self.dispense_stop_flow_rate = dispense_stop_flow_rate
     self.dispense_stop_back_volume = dispense_stop_back_volume
     self.dispense_pull_out_distance = dispense_pull_out_distance
+    self.check_rules(
+      aspiration_swap_speed=aspiration_swap_speed,
+      aspiration_pull_out_distance=aspiration_pull_out_distance,
+      dispense_blow_out_volume=dispense_blow_out_volume,
+      dispense_swap_speed=dispense_swap_speed,
+      dispense_settling_time=dispense_settling_time,
+      dispense_stop_flow_rate=dispense_stop_flow_rate,
+      dispense_stop_back_volume=dispense_stop_back_volume,
+      dispense_pull_out_distance=dispense_pull_out_distance,
+    )
+    self._checked = True
+
+  def __setattr__(self, name: str, value: Any) -> None:
+    """Once made, a change to a checked value is checked again; a refused change is undone."""
+    if name not in _CHECKED_ATTRIBUTES or not self.__dict__.get("_checked"):
+      super().__setattr__(name, value)
+      return
+    before = self.__dict__[name]
+    super().__setattr__(name, value)
+    try:
+      self.check_rules(**{attribute: self.__dict__[attribute] for attribute in _CHECKED_ATTRIBUTES})
+    except ValueError:
+      super().__setattr__(name, before)
+      raise
+
+  @staticmethod
+  def check_rules(
+    *,
+    aspiration_swap_speed: Optional[float] = None,
+    aspiration_pull_out_distance: Optional[float] = None,
+    dispense_blow_out_volume: Optional[float] = None,
+    dispense_swap_speed: Optional[float] = None,
+    dispense_settling_time: Optional[float] = None,
+    dispense_stop_flow_rate: Optional[float] = None,
+    dispense_stop_back_volume: Optional[float] = None,
+    dispense_pull_out_distance: Optional[float] = None,
+  ) -> None:
+    """Refuse values the firmware ignores beside each other. Run on a class's own values when it
+    is made, and by the drivers on what a call gives over its class; None is not stated.
+
+    Raises:
+      ValueError: A stop-back beside blow-out air, a settling time or a pull-out distance; a swap
+        speed beside a pull-out distance of 0; a cut-off speed beside blow-out air.
+    """
+    blow_out = (dispense_blow_out_volume or 0.0) > 0
+    if (dispense_stop_back_volume or 0.0) > 0 and (
+      blow_out or (dispense_settling_time or 0.0) > 0 or (dispense_pull_out_distance or 0.0) > 0
+    ):
+      raise ValueError(
+        f"a stop-back of {dispense_stop_back_volume} uL runs only without blow-out air, a "
+        "settling time or a pull-out distance"
+      )
+    for phase, swap_speed, pull_out in (
+      ("aspiration", aspiration_swap_speed, aspiration_pull_out_distance),
+      ("dispense", dispense_swap_speed, dispense_pull_out_distance),
+    ):
+      if swap_speed is not None and pull_out == 0:
+        raise ValueError(
+          f"the {phase} swap speed of {swap_speed} mm/s runs only over a pull-out distance, which "
+          "is 0"
+        )
+    if dispense_stop_flow_rate is not None and blow_out:
+      raise ValueError(
+        f"a cut-off speed of {dispense_stop_flow_rate} uL/s does not run beside blow-out air"
+      )
 
   @property
   def dispense_mode(self) -> Optional[float]:

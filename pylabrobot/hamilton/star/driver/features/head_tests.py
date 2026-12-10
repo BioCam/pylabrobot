@@ -1311,7 +1311,7 @@ class TestHead96AspirateDispense(unittest.IsolatedAsyncioTestCase):
             "minimum_z_end_position": 2450,
             "lld_search_height": 2018,
             "liquid_surface_no_lld": 1866,
-            "pull_out_distance_transport_air": 100,
+            "pull_out_distance_transport_air": 0,
             "minimum_height": 1866,
             "second_section_height": 32,
             "second_section_ratio": 6180,
@@ -1319,11 +1319,11 @@ class TestHead96AspirateDispense(unittest.IsolatedAsyncioTestCase):
             "immersion_depth_direction": 0,
             "surface_following_distance": 0,
             # 50 uL, corrected by the water class of a 300 uL CoRe filter tip.
-            "aspiration_volume": 534,
+            "aspiration_volume": 530,
             "aspiration_speed": 1000,
-            "transport_air_volume": 0,
+            "transport_air_volume": 50,
             "blow_out_air_volume": 0,
-            "pre_wetting_volume": 50,
+            "pre_wetting_volume": 0,
             "lld_mode": 0,
             "clld_sensitivity": 1,
             "swap_speed": 20,
@@ -1343,7 +1343,7 @@ class TestHead96AspirateDispense(unittest.IsolatedAsyncioTestCase):
     )
     self.assertEqual(self.well_volumes(), {150.0})
     self.assertEqual(self.tip_volumes(), {50.0})
-    self.assertEqual(self.head.piston_position, 53.4)
+    self.assertEqual(self.head.piston_position, 58.0)
 
   async def test_off_into_a_trough_centres_the_array_and_books_96_times(self):
     await self.head.aspirate(self.plate, piston_volume=40.0, liquid_height=2.0)
@@ -1481,11 +1481,14 @@ class TestHead96AspirateDispense(unittest.IsolatedAsyncioTestCase):
     from pylabrobot.hamilton.star.liquid_classes import get_star_liquid_class
     from pylabrobot.resources.liquid import Liquid
 
-    jet = get_star_liquid_class(300.0, True, True, True, Liquid.WATER, True, True)
-    assert jet is not None and jet.dispense_stop_flow_rate != 5.0
+    # The jet class without blow-out air: beside blow-out air a class has no cut-off speed.
+    jet = get_star_liquid_class(300.0, True, True, True, Liquid.WATER, True, False)
+    assert jet is not None
+    cut_off = jet.dispense_stop_flow_rate
+    assert cut_off is not None and cut_off != 5.0
     await self.head.aspirate(self.plate, piston_volume=150.0)
     await self.head.dispense(self.plate, 30.0, hamilton_liquid_class=jet)
-    self.assertEqual(self.sent[1][1]["cut_off_speed"], round(jet.dispense_stop_flow_rate * 10))
+    self.assertEqual(self.sent[1][1]["cut_off_speed"], round(cut_off * 10))
     await self.head.dispense(self.plate, 30.0, hamilton_liquid_class=jet, cut_off_speed=4.5)
     self.assertEqual(self.sent[2][1]["cut_off_speed"], 45)
 
@@ -1530,12 +1533,12 @@ class TestHead96AspirateDispense(unittest.IsolatedAsyncioTestCase):
     await self.head.aspirate(self.plate, piston_volume=100.0)
     await self.head.dispense(self.plate, 50.0)
     self.assertEqual(self.sent[-1][1]["dispensing_mode"], 0)
-    # A given class's air picks a blow-out mode, where its stop-back would not run.
-    with self.assertRaisesRegex(ValueError, "stop-back"):
-      await self.head.dispense(self.plate, 20.0, hamilton_liquid_class=looked_up)
-    await self.head.dispense(
-      self.plate, 20.0, hamilton_liquid_class=looked_up, stop_back_volume=0.0
-    )
+    # A given class's air picks a blow-out mode, where a stop-back given over it would not run.
+    with self.assertRaisesRegex(ValueError, "given or from its class: a stop-back"):
+      await self.head.dispense(
+        self.plate, 20.0, hamilton_liquid_class=looked_up, stop_back_volume=2.0
+      )
+    await self.head.dispense(self.plate, 20.0, hamilton_liquid_class=looked_up)
     self.assertEqual(self.sent[-1][1]["dispensing_mode"], 1)
 
   async def test_the_mode_follows_the_values_and_a_deprecated_jet_still_decides(self):
@@ -1560,6 +1563,12 @@ class TestHead96AspirateDispense(unittest.IsolatedAsyncioTestCase):
       {(DeprecationWarning, False), (UserWarning, True)},
     )
     self.assertEqual(self.sent[-1][1]["dispensing_mode"], 0)
+
+  async def test_the_aspirate_pull_out_is_given_else_the_class_s_else_0(self):
+    await self.head.aspirate(self.plate, piston_volume=20.0)
+    await self.head.aspirate(self.plate, piston_volume=20.0, pull_out_distance_transport_air=5.0)
+    pull_outs = [fields["pull_out_distance_transport_air"] for _, fields in self.sent]
+    self.assertEqual(pull_outs, [0, 50])
 
   async def test_a_stop_back_beside_a_surface_or_blow_out_mode_raises(self):
     await self.head.aspirate(self.plate, piston_volume=100.0, blow_out_air_volume=5.0)
