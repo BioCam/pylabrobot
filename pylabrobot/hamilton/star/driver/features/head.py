@@ -134,8 +134,8 @@ class HeadConfiguration:
   # The Z windows both heads share. The Y ones differ, so each head states its own.
   z_speed_range_increments: Tuple[int, int] = (50, 20000)
   z_acceleration_range_increments: Tuple[int, int] = (5000, 100000)
-  # Swap speed of a whole-head aspirate or dispense, in 0.1 mm/s.
-  swap_speed_range_increments: Tuple[int, int] = (3, 1_000)
+  # Swap speed of a whole-head aspirate or dispense.
+  swap_speed_range: Tuple[float, float] = (0.3, 100.0)
 
   # What the drive adds to each position it has stored, so a stored value is an offset from here
   # rather than a position in its own right. Zero where the head stores positions outright.
@@ -1385,12 +1385,12 @@ class Head:
   @property
   def default_swap_speed(self) -> float:
     """In mm/s: into and out of the liquid where neither the call nor a liquid class gives a swap
-    speed. Checked against `configuration.swap_speed_range_increments` when assigned."""
+    speed. Checked against `configuration.swap_speed_range` when assigned."""
     return self._default_swap_speed
 
   @default_swap_speed.setter
   def default_swap_speed(self, speed: float) -> None:
-    low, high = (increments / 10 for increments in self.configuration.swap_speed_range_increments)
+    low, high = self.configuration.swap_speed_range
     if not low <= speed <= high:
       raise ValueError(f"default_swap_speed must be between {low} and {high}, is {speed}")
     self._default_swap_speed = speed
