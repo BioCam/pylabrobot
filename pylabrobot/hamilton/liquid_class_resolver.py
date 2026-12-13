@@ -18,16 +18,23 @@ from pylabrobot.resources.tip import Tip
 # Finds a class, with `get_star_liquid_class`'s keywords.
 LiquidClassLookup = Callable[..., Optional[HamiltonLiquidClass]]
 
+# The refusal of a class of another kind, such as the legacy one: its values are not checked.
+NOT_A_V1_CLASS = (
+  "a v1 driver takes the HamiltonLiquidClass of pylabrobot.hamilton.liquid_classes, not the legacy "
+  "one or another type"
+)
+
 # What an aspirate argument takes from a class when it is not given.
 ASPIRATE_CLASS_ATTRIBUTES: Dict[str, Callable[[HamiltonLiquidClass], Optional[float]]] = {
   "flow_rates": lambda hlc: hlc.aspiration_flow_rate,
   "clot_detection_heights": lambda hlc: hlc.aspiration_clot_retract_height,
   "blow_out_air_volumes": lambda hlc: hlc.aspiration_blow_out_volume,
-  "pre_wetting_volumes": lambda hlc: hlc.aspiration_over_aspirate_volume,
+  "pre_wetting_volumes": lambda hlc: hlc.aspiration_pre_wetting_volume,
   "settling_times": lambda hlc: hlc.aspiration_settling_time,
   "swap_speeds": lambda hlc: hlc.aspiration_swap_speed,
   "transport_air_volumes": lambda hlc: hlc.aspiration_air_transport_volume,
   "pull_out_distances_transport_air": lambda hlc: hlc.aspiration_pull_out_distance,
+  "immersion_depths": lambda hlc: hlc.aspiration_immersion_depth,
 }
 
 # What a dispense argument takes from a class when it is not given.
@@ -40,6 +47,7 @@ DISPENSE_CLASS_ATTRIBUTES: Dict[str, Callable[[HamiltonLiquidClass], Optional[fl
   "settling_times": lambda hlc: hlc.dispense_settling_time,
   "swap_speeds": lambda hlc: hlc.dispense_swap_speed,
   "pull_out_distances_transport_air": lambda hlc: hlc.dispense_pull_out_distance,
+  "immersion_depths": lambda hlc: hlc.dispense_immersion_depth,
 }
 
 
@@ -70,7 +78,16 @@ def check_volume_arguments(
     piston_volumes: piston travel per container, as given; or None.
     hamilton_liquid_classes: the classes given, if any.
     how_moved: "drawn" or "pushed out", for the refusals.
+
+  Raises:
+    ValueError: Both or neither volume, or a class beside `piston_volumes`.
+    TypeError: A class that is not the v1 one.
   """
+  if any(
+    hlc is not None and not isinstance(hlc, HamiltonLiquidClass)
+    for hlc in hamilton_liquid_classes or []
+  ):
+    raise TypeError(NOT_A_V1_CLASS)
   if (volumes is None) == (piston_volumes is None):
     raise ValueError(
       f"give volumes, which a liquid class corrects, or piston_volumes, {how_moved} as given; "
@@ -114,6 +131,7 @@ def get_volumes_and_classes(
   Raises:
     ValueError: Lists not one per container, no class known for a channel's tip, or
       `liquid_types` where nothing is looked up.
+    TypeError: A class given or looked up that is not the v1 one.
   """
   n = len(containers)
   kinds = per_container("liquid_types", liquid_types, n)
@@ -123,17 +141,15 @@ def get_volumes_and_classes(
       "hamilton_liquid_classes nothing is looked up"
     )
   kinds = kinds or [Liquid.WATER] * n
+  classes = per_container("hamilton_liquid_classes", hamilton_liquid_classes, n)
+  if any(not isinstance(hlc, HamiltonLiquidClass) for hlc in classes or []):
+    raise TypeError(NOT_A_V1_CLASS)
   if volumes is None:
     assert piston_volumes is not None
     piston = per_container("piston_volumes", piston_volumes, n) or []
-    return (
-      list(piston),
-      piston,
-      per_container("hamilton_liquid_classes", hamilton_liquid_classes, n),
-    )
+    return list(piston), piston, classes
   liquid = per_container("volumes", volumes, n)
   assert liquid is not None
-  classes = per_container("hamilton_liquid_classes", hamilton_liquid_classes, n)
   if classes is None:
     classes = []
     for job, tip in enumerate(tips):
@@ -155,6 +171,8 @@ def get_volumes_and_classes(
           f"blow_out={blow_outs[job]}. Give hamilton_liquid_classes, "
           f"{'blow_out=True, which has one, ' if other else ''}or piston_volumes"
         )
+      if not isinstance(found, HamiltonLiquidClass):
+        raise TypeError(NOT_A_V1_CLASS)
       classes.append(found)
   piston = [round(hlc.compute_corrected_volume(v), 2) for hlc, v in zip(classes, liquid)]
   return liquid, piston, classes

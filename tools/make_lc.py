@@ -50,7 +50,6 @@ def main():
     notes = row[5]
     if len(notes) > 1:
       notes = binascii.unhexlify(notes[2:]).decode("utf-16")
-    dispense_mode = float(row[7])
     curve_data = row[9]
     aspiration_flow_rate = float(row[14])
     aspiration_mix_flow_rate = float(row[15])
@@ -58,7 +57,7 @@ def main():
     aspiration_blow_out_volume = float(row[17])
     aspiration_swap_speed = float(row[18])
     aspiration_settling_time = float(row[19])
-    aspiration_over_aspirate_volume = float(row[20])
+    aspiration_pre_wetting_volume = float(row[20])
     aspiration_clot_retract_height = float(row[21])
     dispense_flow_rate = float(row[22])
     dispense_mix_flow_rate = float(row[23])
@@ -114,10 +113,9 @@ def main():
       aspiration_blow_out_volume={aspiration_blow_out_volume},
       aspiration_swap_speed={aspiration_swap_speed},
       aspiration_settling_time={aspiration_settling_time},
-      aspiration_over_aspirate_volume={aspiration_over_aspirate_volume},
+      aspiration_pre_wetting_volume={aspiration_pre_wetting_volume},
       aspiration_clot_retract_height={aspiration_clot_retract_height},
       dispense_flow_rate={dispense_flow_rate},
-      dispense_mode={dispense_mode},
       dispense_mix_flow_rate={dispense_mix_flow_rate},
       dispense_air_transport_volume={dispense_air_transport_volume},
       dispense_blow_out_volume={dispense_blow_out_volume},

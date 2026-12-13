@@ -6648,7 +6648,7 @@ class Pipettes:
       blow_out_air_volumes: air drawn before the liquid, in uL, per container. The liquid
         class's, else 0.0, when None.
       immersion_depths: how far into the liquid each tip goes, in mm; negative is out of it. 0.0
-        when None.
+        when None, which a liquid class with one of its own refuses.
       minimum_allowed_z_positions_during: how low each tip bottom may go, in mm, per container.
         The cavity bottom when None; under ZTOUCH the floor touched.
       pre_wetting_volumes: drawn and returned first, in uL, per container. The liquid class's
@@ -6668,7 +6668,8 @@ class Pipettes:
       clot_detection_heights: how far a clot may hold each tip back, in mm, per container. The
         liquid class's, else 0.0, when None; only 0.0 until the check is verified on the device.
       pull_out_distances_transport_air: rise from the aspirate height before drawing transport
-        air, in mm, per container. 10.0 when None; refused beside `z_air`.
+        air, in mm, per container. 10.0 when None, which a liquid class with one of its own
+        refuses; refused beside `z_air`.
       transport_air_volumes: air drawn after the liquid, in uL, per container. The liquid
         class's, else 0.0, when None.
       limit_curve_indices: TADM limit curve, 0 for none, per container. Only 0 until TADM is
@@ -6773,6 +6774,21 @@ class Pipettes:
       """What is given, else what the liquid classes say, else None: the batch's own default."""
       return from_class(name, given, n, classes, ASPIRATE_CLASS_ATTRIBUTES)
 
+    if immersion_depths is None and any(
+      hlc.aspiration_immersion_depth is not None for hlc in classes or []
+    ):
+      raise ValueError(
+        "the Prep takes no immersion depth from a liquid class yet; give immersion_depths"
+      )
+    if (
+      pull_out_distances_transport_air is None
+      and z_air is None
+      and any(hlc.aspiration_pull_out_distance is not None for hlc in classes or [])
+    ):
+      raise ValueError(
+        "the Prep takes no pull-out distance from a liquid class yet; give "
+        "pull_out_distances_transport_air or z_air"
+      )
     flow_rates = by_class("flow_rates", flow_rates)
     blow_out_air_volumes = by_class("blow_out_air_volumes", blow_out_air_volumes)
     settling_times = by_class("settling_times", settling_times)
@@ -7201,7 +7217,7 @@ class Pipettes:
       side_touch_off_distance: sideways move against the wall to shed the drop, in mm. Only 0: the
         Prep has none.
       immersion_depths: how far into the liquid each tip goes, in mm; negative is out of it. 0.0
-        when None.
+        when None, which a liquid class with one of its own refuses.
       minimum_allowed_z_positions_during: how low each tip bottom may go, in mm, per container.
         The cavity bottom when None; under ZTOUCH the floor touched.
       transport_air_volumes: the firmware's transport air volume, in uL, per container. The
@@ -7225,7 +7241,8 @@ class Pipettes:
       swap_speeds: how fast the tip leaves the liquid, in mm/s, per container. The liquid
         class's, else 10.0, when None.
       pull_out_distances_transport_air: rise from the dispense height where the slow exit ends,
-        in mm, per container. 10.0 when None; refused beside `z_air`.
+        in mm, per container. 10.0 when None, which a liquid class with one of its own refuses;
+        refused beside `z_air`.
       limit_curve_indices: TADM limit curve, 0 for none, per container. Only 0 until TADM is
         verified on the device.
       minimum_traverse_height_start: the height every low channel's tip bottom is raised to before
@@ -7333,6 +7350,21 @@ class Pipettes:
       """What is given, else what the liquid classes say, else None: the batch's own default."""
       return from_class(name, given, n, classes, DISPENSE_CLASS_ATTRIBUTES)
 
+    if immersion_depths is None and any(
+      hlc.dispense_immersion_depth is not None for hlc in classes or []
+    ):
+      raise ValueError(
+        "the Prep takes no immersion depth from a liquid class yet; give immersion_depths"
+      )
+    if (
+      pull_out_distances_transport_air is None
+      and z_air is None
+      and any(hlc.dispense_pull_out_distance is not None for hlc in classes or [])
+    ):
+      raise ValueError(
+        "the Prep takes no pull-out distance from a liquid class yet; give "
+        "pull_out_distances_transport_air or z_air"
+      )
     flow_rates = by_class("flow_rates", flow_rates)
     transport_air_volumes = by_class("transport_air_volumes", transport_air_volumes)
     stop_back_volumes = by_class("stop_back_volumes", stop_back_volumes)

@@ -23,8 +23,13 @@ class HamiltonLiquidClass(SerializableMixin):
   `aspiration_pull_out_distance` and `dispense_pull_out_distance` are the rise before drawing
   transport air, in mm; None leaves the driver's default, as does a None stop-back volume or
   cut-off speed (`dispense_stop_flow_rate`). `check_rules` refuses values the firmware ignores, when
-  the class is made and when one of them is changed later. `dispense_mode` is deprecated and
-  ignored: the dispense's values pick the mode.
+  the class is made and when one of them is changed later.
+  `aspiration_immersion_depth` and `dispense_immersion_depth` are how far under the liquid's surface
+  the tip goes, in mm, negative over it; None leaves the driver's default.
+  `aspiration_pre_wetting_volume` is drawn and returned before the aspirate, in uL;
+  `aspiration_over_aspirate_volume` is its deprecated name.
+  `dispense_mode` follows from the dispense's values; giving one is deprecated and has no effect,
+  and will be removed in March 2027.
   """
 
   def __init__(
@@ -36,10 +41,8 @@ class HamiltonLiquidClass(SerializableMixin):
     aspiration_blow_out_volume: float,
     aspiration_swap_speed: float,
     aspiration_settling_time: float,
-    aspiration_over_aspirate_volume: float,
     aspiration_clot_retract_height: float,
     dispense_flow_rate: float,
-    dispense_mode: Optional[float],
     dispense_mix_flow_rate: float,
     dispense_air_transport_volume: float,
     dispense_blow_out_volume: float,
@@ -47,9 +50,36 @@ class HamiltonLiquidClass(SerializableMixin):
     dispense_settling_time: float,
     dispense_stop_flow_rate: Optional[float],
     dispense_stop_back_volume: Optional[float],
+    *,
+    aspiration_pre_wetting_volume: Optional[float] = None,
     aspiration_pull_out_distance: Optional[float] = None,
     dispense_pull_out_distance: Optional[float] = None,
+    aspiration_immersion_depth: Optional[float] = None,
+    dispense_immersion_depth: Optional[float] = None,
+    aspiration_over_aspirate_volume: Optional[float] = None,
+    dispense_mode: Optional[float] = None,
   ):
+    if dispense_mode is not None:
+      warnings.warn(
+        "giving HamiltonLiquidClass a dispense_mode is deprecated, has no effect and will be "
+        "removed in March 2027: the dispense's values pick the mode",
+        DeprecationWarning,
+        stacklevel=2,
+      )
+    if aspiration_over_aspirate_volume is not None:
+      warnings.warn(
+        "aspiration_over_aspirate_volume is deprecated: use aspiration_pre_wetting_volume",
+        DeprecationWarning,
+        stacklevel=2,
+      )
+      if aspiration_pre_wetting_volume is not None:
+        raise ValueError(
+          "give aspiration_pre_wetting_volume or the deprecated aspiration_over_aspirate_volume, "
+          "not both"
+        )
+      aspiration_pre_wetting_volume = aspiration_over_aspirate_volume
+    if aspiration_pre_wetting_volume is None:
+      raise TypeError("missing the keyword argument aspiration_pre_wetting_volume")
     self.curve = curve
 
     self.aspiration_flow_rate = aspiration_flow_rate
@@ -58,11 +88,11 @@ class HamiltonLiquidClass(SerializableMixin):
     self.aspiration_blow_out_volume = aspiration_blow_out_volume
     self.aspiration_swap_speed = aspiration_swap_speed
     self.aspiration_settling_time = aspiration_settling_time
-    self.aspiration_over_aspirate_volume = aspiration_over_aspirate_volume
+    self.aspiration_pre_wetting_volume: float = aspiration_pre_wetting_volume
     self.aspiration_clot_retract_height = aspiration_clot_retract_height
     self.aspiration_pull_out_distance = aspiration_pull_out_distance
+    self.aspiration_immersion_depth = aspiration_immersion_depth
 
-    self._dispense_mode = dispense_mode
     self.dispense_flow_rate = dispense_flow_rate
     self.dispense_mix_flow_rate = dispense_mix_flow_rate
     self.dispense_air_transport_volume = dispense_air_transport_volume
@@ -72,6 +102,7 @@ class HamiltonLiquidClass(SerializableMixin):
     self.dispense_stop_flow_rate = dispense_stop_flow_rate
     self.dispense_stop_back_volume = dispense_stop_back_volume
     self.dispense_pull_out_distance = dispense_pull_out_distance
+    self.dispense_immersion_depth = dispense_immersion_depth
     self.check_rules(
       aspiration_swap_speed=aspiration_swap_speed,
       aspiration_pull_out_distance=aspiration_pull_out_distance,
@@ -139,44 +170,51 @@ class HamiltonLiquidClass(SerializableMixin):
       )
 
   @property
-  def dispense_mode(self) -> Optional[float]:
-    """Deprecated and ignored: the dispense's values pick the mode."""
+  def dispense_mode(self) -> int:
+    """The mode the dispense's values pick: 0 jet, 1 jet with blow-out, 2 at the surface, 3 at the
+    surface with blow-out. A settling time or a pull-out distance makes it a surface dispense. A
+    call's post-mix or emptying of the tip is not the class's to know; the driver adds it."""
+    at_surface = (self.dispense_settling_time or 0.0) > 0 or (
+      self.dispense_pull_out_distance or 0.0
+    ) > 0
+    blow_out = (self.dispense_blow_out_volume or 0.0) > 0
+    return (2 if at_surface else 0) + (1 if blow_out else 0)
+
+  @dispense_mode.setter
+  def dispense_mode(self, value: Optional[float]) -> None:
     warnings.warn(
-      "HamiltonLiquidClass.dispense_mode is deprecated and ignored: the dispense's values pick "
-      "the mode",
+      "setting HamiltonLiquidClass.dispense_mode is deprecated, has no effect and will be removed "
+      "in March 2027: the dispense's values pick the mode",
+      DeprecationWarning,
+      stacklevel=3,  # past __setattr__
+    )
+
+  @property
+  def aspiration_over_aspirate_volume(self) -> float:
+    """Deprecated: `aspiration_pre_wetting_volume`."""
+    warnings.warn(
+      "aspiration_over_aspirate_volume is deprecated: use aspiration_pre_wetting_volume",
       DeprecationWarning,
       stacklevel=2,
     )
-    return self._dispense_mode
+    return self.aspiration_pre_wetting_volume
+
+  @aspiration_over_aspirate_volume.setter
+  def aspiration_over_aspirate_volume(self, value: float) -> None:
+    warnings.warn(
+      "aspiration_over_aspirate_volume is deprecated: use aspiration_pre_wetting_volume",
+      DeprecationWarning,
+      stacklevel=3,  # past __setattr__
+    )
+    self.aspiration_pre_wetting_volume = value
 
   def compute_corrected_volume(self, target_volume: float) -> float:
-    """Compute the piston displacement volume needed to achieve a desired liquid volume.
-
-    This method determines how far the pipette piston must move (i.e., the commanded
-    internal volume) to aspirate or dispense a specified *target liquid volume*.
-    Because factors such as air compressibility, liquid viscosity, and tip geometry
-    affect the relationship between piston displacement and actual transferred volume,
-    Hamilton liquid classes use an empirically derived **correction curve**.
-
-    The correction curve maps *nominal liquid volumes* (target) to the corresponding
-    *piston displacement volumes* required to achieve them. If the requested
-    `target_volume` exactly matches a calibration point, its mapped value is used.
-    Otherwise, the function performs **piecewise linear interpolation** between the
-    two nearest calibration points. For values outside the calibration range,
-    the nearest segment is linearly extrapolated.
-
-    This interpolation is performed using
-    :func:`pylabrobot.utils.interpolation.interpolate_1d`.
-
-    Args:
-      target_volume: The liquid volume to be aspirated or dispensed (in µL).
-
-    Returns:
-      The corrected piston displacement volume (in µL) that the pipette mechanism
-      must execute to achieve the desired liquid transfer.
+    """The piston volume (uL) that moves `target_volume` (uL) of liquid, read off the correction
+    curve: linear between its points, extended along its end segments; without a curve, the target.
 
     Raises:
-      ValueError: If the correction curve data is invalid or non-numeric.
+      ValueError: The curve is empty.
+      IndexError: The curve has one point and the target is not on it.
     """
     if self.curve is None:
       return target_volume
@@ -193,10 +231,10 @@ class HamiltonLiquidClass(SerializableMixin):
       "aspiration_blow_out_volume": self.aspiration_blow_out_volume,
       "aspiration_swap_speed": self.aspiration_swap_speed,
       "aspiration_settling_time": self.aspiration_settling_time,
-      "aspiration_over_aspirate_volume": self.aspiration_over_aspirate_volume,
+      "aspiration_pre_wetting_volume": self.aspiration_pre_wetting_volume,
       "aspiration_clot_retract_height": self.aspiration_clot_retract_height,
       "aspiration_pull_out_distance": self.aspiration_pull_out_distance,
-      "dispense_mode": self._dispense_mode,
+      "aspiration_immersion_depth": self.aspiration_immersion_depth,
       "dispense_flow_rate": self.dispense_flow_rate,
       "dispense_mix_flow_rate": self.dispense_mix_flow_rate,
       "dispense_air_transport_volume": self.dispense_air_transport_volume,
@@ -206,4 +244,5 @@ class HamiltonLiquidClass(SerializableMixin):
       "dispense_stop_flow_rate": self.dispense_stop_flow_rate,
       "dispense_stop_back_volume": self.dispense_stop_back_volume,
       "dispense_pull_out_distance": self.dispense_pull_out_distance,
+      "dispense_immersion_depth": self.dispense_immersion_depth,
     }

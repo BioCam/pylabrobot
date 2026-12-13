@@ -1398,8 +1398,10 @@ class Head8:
         for a probe's tip, or probes with different classes: one piston moves them all.
     """
     given: Optional[List[Optional[HamiltonLiquidClass]]]
-    if hamilton_liquid_classes is None or isinstance(hamilton_liquid_classes, HamiltonLiquidClass):
-      given = None if hamilton_liquid_classes is None else [hamilton_liquid_classes] * NUM_PROBES
+    if hamilton_liquid_classes is None:
+      given = None
+    elif not isinstance(hamilton_liquid_classes, (list, tuple)):
+      given = [cast(HamiltonLiquidClass, hamilton_liquid_classes)] * NUM_PROBES
     else:
       given = list(hamilton_liquid_classes)
       if len(given) != NUM_PROBES:
@@ -1510,6 +1512,12 @@ class Head8:
       blow_out,
       disable_volume_correction,
     )
+    if hlc is not None and hlc.aspiration_immersion_depth is not None:
+      raise ValueError(
+        "the Prep takes no immersion depth from a liquid class yet; give a class without one"
+      )
+    if z_air is None and hlc is not None and hlc.aspiration_pull_out_distance is not None:
+      raise ValueError("the Prep takes no pull-out distance from a liquid class yet; give z_air")
     resolved_z_fluid = z_fluid if z_fluid is not None else wg.liquid_surface
     resolved_z_air = z_air if z_air is not None else wg.z_air
     resolved_z_minimum = z_minimum if z_minimum is not None else wg.well_bottom
@@ -1548,7 +1556,7 @@ class Head8:
     resolved_prewet_volume = (
       prewet_volume
       if prewet_volume is not None
-      else (hlc.aspiration_over_aspirate_volume if hlc is not None else 0.0)
+      else (hlc.aspiration_pre_wetting_volume if hlc is not None else 0.0)
     )
     resolved_flow = (
       flow_rate
@@ -1722,6 +1730,12 @@ class Head8:
       blow_out,
       disable_volume_correction,
     )
+    if hlc is not None and hlc.dispense_immersion_depth is not None:
+      raise ValueError(
+        "the Prep takes no immersion depth from a liquid class yet; give a class without one"
+      )
+    if z_air is None and hlc is not None and hlc.dispense_pull_out_distance is not None:
+      raise ValueError("the Prep takes no pull-out distance from a liquid class yet; give z_air")
     resolved_z_fluid = z_fluid if z_fluid is not None else wg.liquid_surface
     resolved_z_air = z_air if z_air is not None else wg.z_air
     resolved_z_minimum = z_minimum if z_minimum is not None else wg.well_bottom

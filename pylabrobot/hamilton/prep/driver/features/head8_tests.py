@@ -994,10 +994,12 @@ def test_head8_auto_surface_following_refused_beside_a_distance_or_without_a_sur
 def test_head8_takes_the_tips_class_and_refuses_what_one_piston_cannot_do():
   """Per probe through the resolver, as `Pipettes`: a missing class, 8 different ones and a class
   beside `disable_volume_correction` are refused before sending; the class corrects the piston."""
+  from pylabrobot.hamilton.liquid_classes import HamiltonLiquidClass
   from pylabrobot.hamilton.star.liquid_classes.mapping import (
     StandardVolume_Water_DispenseSurface_Part,
     Tip_50ul_Water_DispenseSurface_Empty,
   )
+  from pylabrobot.legacy.liquid_handling.liquid_classes.hamilton.star import star_mapping
   from pylabrobot.resources import set_volume_tracking
 
   async def _run() -> None:
@@ -1018,6 +1020,20 @@ def test_head8_takes_the_tips_class_and_refuses_what_one_piston_cannot_do():
     ):
       with pytest.raises(ValueError, match=refusal):
         await p.head8.aspirate(containers=wells, volume=50, liquid_height=2.0, **kwargs)
+    legacy: Any = next(iter(star_mapping.values()))
+    for given in (legacy, [legacy] * 8):
+      with pytest.raises(TypeError, match="not the legacy one"):
+        await p.head8.aspirate(
+          containers=wells, volume=50, liquid_height=2.0, hamilton_liquid_classes=given
+        )
+    for phase, move in (("aspiration", p.head8.aspirate), ("dispense", p.head8.dispense)):
+      for value, name in (
+        ("immersion_depth", "immersion depth"),
+        ("pull_out_distance", "pull-out"),
+      ):
+        stated = HamiltonLiquidClass(**{**water.serialize(), f"{phase}_{value}": 1.0})
+        with pytest.raises(ValueError, match=f"no {name}.* from a liquid class"):
+          await move(containers=wells, volume=50, liquid_height=2.0, hamilton_liquid_classes=stated)
     assert not [c for c in captured if hasattr(c, "aspirate_parameters")]
     set_volume_tracking(True)
     try:

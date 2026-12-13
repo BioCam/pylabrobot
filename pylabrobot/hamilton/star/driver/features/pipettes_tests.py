@@ -2213,7 +2213,7 @@ class TestEachTipsWaterClass(unittest.IsolatedAsyncioTestCase):
           ("de", water.aspiration_swap_speed),
           ("wt", water.aspiration_settling_time),
           ("ch", water.aspiration_clot_retract_height),
-          ("oa", water.aspiration_over_aspirate_volume),
+          ("oa", water.aspiration_pre_wetting_volume),
         ):
           self.assertEqual(self._field(sent[0], name), [round(value * 10)] * 2, name)
         # The class's dispense transport air is more than its aspiration's: travel for it first.
@@ -2291,6 +2291,40 @@ class TestEachTipsWaterClass(unittest.IsolatedAsyncioTestCase):
       wells, [100.0, 100.0], hamilton_liquid_classes=[jet] * 2, liquid_heights=[3.0, 3.0]
     )
     self.assertEqual(self._field(sent[2], "po"), [0, 0])
+
+  async def test_a_class_s_immersion_depth_is_the_default_where_there_is_liquid(self):
+    from pylabrobot.hamilton.liquid_classes import HamiltonLiquidClass
+    from pylabrobot.hamilton.star.liquid_classes import get_star_liquid_class
+    from pylabrobot.resources.hamilton import hamilton_96_tiprack_1000uL
+    from pylabrobot.resources.liquid import Liquid
+
+    driver, plate, sent = await self._channels_carrying(hamilton_96_tiprack_1000uL)
+    pipettes = driver.pipettes
+    assert pipettes is not None
+    jet = get_star_liquid_class(1000.0, False, True, False, Liquid.WATER, True, False)
+    assert jet is not None
+    immersed = HamiltonLiquidClass(
+      **{**jet.serialize(), "aspiration_immersion_depth": 1.0, "dispense_immersion_depth": 3.0}
+    )
+    wells = [plate.get_well("A1"), plate.get_well("B1")]
+    bottom = wells[0].get_location_wrt(driver.deck, "c", "c", "cavity_bottom").z
+    for move in (pipettes.aspirate, pipettes.dispense):
+      sent.clear()
+      for hlc, kwargs in (
+        (immersed, {"liquid_heights": [5.0, 5.0]}),
+        (immersed, {"liquid_heights": [5.0, 5.0], "immersion_depths": [0.5, None]}),
+        (jet, {"liquid_heights": [5.0, 5.0]}),
+        (immersed, {}),
+      ):
+        await move(wells, [20.0, 20.0], hamilton_liquid_classes=[hlc] * 2, **kwargs)  # type: ignore[operator]
+      depth = 1.0 if move == pipettes.aspirate else 3.0
+      # The class's, the call's over it, `default_immersion_depth` without one, and at the cavity
+      # bottom, with no liquid height, none.
+      for command, heights in zip(
+        sent, ([5.0 - depth] * 2, [4.5, 5.0 - depth], [3.0, 3.0], [0.0, 0.0])
+      ):
+        for start, height in zip(self._field(command, "zl"), heights):
+          self.assertAlmostEqual(start, (bottom + height) * 10, delta=0.6)
 
   async def test_the_liquid_type_picks_the_class_looked_up(self):
     from pylabrobot.hamilton.star.liquid_classes import get_star_liquid_class
@@ -2375,6 +2409,52 @@ class TestEachTipsWaterClass(unittest.IsolatedAsyncioTestCase):
       with self.assertRaisesRegex(ValueError, refusal):
         await pipettes.dispense(wells, [50.0, 50.0], hamilton_liquid_classes=classes, **kwargs)
     self.assertEqual(len(sent), 1)
+
+  async def test_only_a_cut_off_speed_given_is_refused_beside_blow_out_air(self):
+    from pylabrobot.hamilton.star.liquid_classes import get_star_liquid_class
+    from pylabrobot.resources.hamilton import (
+      hamilton_96_tiprack_10uL,
+      hamilton_96_tiprack_300uL,
+      hamilton_96_tiprack_1000uL,
+    )
+    from pylabrobot.resources.liquid import Liquid
+
+    for rack, volume in (
+      (hamilton_96_tiprack_10uL, 2.0),
+      (hamilton_96_tiprack_300uL, 20.0),
+      (hamilton_96_tiprack_1000uL, 20.0),
+    ):
+      with self.subTest(rack=rack.__name__):
+        driver, plate, sent = await self._channels_carrying(rack)
+        pipettes = driver.pipettes
+        assert pipettes is not None
+        tip = rack(name="tip").get_item("A1").get_tip()
+        looked_up = get_star_liquid_class(
+          tip.maximal_volume, False, True, tip.has_filter, Liquid.WATER, False, True
+        )
+        # The class looked up carries a cut-off speed of its own, which the call never gave.
+        assert looked_up is not None and looked_up.dispense_stop_flow_rate is not None
+        wells = [plate.get_well("A1"), plate.get_well("B1")]
+        await pipettes.aspirate(
+          wells,
+          piston_volumes=[volume * 2] * 2,
+          blow_out_air_volumes=[1.0] * 2,
+          liquid_heights=[3.0] * 2,
+        )
+        surface: Dict[str, Any] = {"settling_times": [1.0] * 2, "blow_out_air_volumes": [1.0] * 2}
+        for given in (
+          {"cut_off_speeds": [50.0, None]},
+          {"cut_off_speeds": [None, 50.0]},
+          {"hamilton_liquid_classes": [looked_up] * 2},
+        ):
+          with self.assertRaisesRegex(ValueError, "a cut-off speed"):
+            await pipettes.dispense(wells, [volume] * 2, **surface, **given)  # type: ignore[arg-type]
+        self.assertEqual(len(sent), 1)
+        await pipettes.dispense(wells, [volume] * 2, **surface)
+        self.assertIn("dm3 3", sent[1])
+        self.assertEqual(
+          self._field(sent[1], "dv"), [round(looked_up.compute_corrected_volume(volume) * 10)] * 2
+        )
 
   async def test_a_50_uL_tip_has_no_class_without_blow_out(self):
     from pylabrobot.resources.hamilton import hamilton_96_tiprack_50uL
@@ -3911,7 +3991,7 @@ class TestAspirateInOneMove(unittest.IsolatedAsyncioTestCase):
     assert self.fw.await_args is not None
     return self.fw.await_args.kwargs
 
-  async def test_defaults_are_legacys_but_the_second_section_and_pull_out_are_off_and_the_fields_are_tenths(
+  async def test_defaults_are_legacys_but_the_second_section_pull_out_and_swap_are_ours_in_tenths(
     self,
   ):
     await self.pipettes._aspirate_in_one_move(
@@ -3936,7 +4016,8 @@ class TestAspirateInOneMove(unittest.IsolatedAsyncioTestCase):
     self.assertEqual(
       (sent["second_section_height"], sent["second_section_ratio"]), ([0, 0], [0, 0])
     )
-    self.assertEqual((sent["swap_speed"], sent["settling_time"]), ([1000, 1000], [0, 0]))
+    # `default_swap_speed`, 4 mm/s.
+    self.assertEqual((sent["swap_speed"], sent["settling_time"]), ([40, 40], [0, 0]))
     self.assertEqual((sent["immersion_depth"], sent["immersion_depth_direction"]), ([0, 0], [0, 0]))
     self.assertEqual(sent["use_2nd_section_aspiration"], [False, False])
     self.assertEqual(
@@ -4444,9 +4525,11 @@ class TestAspirateInSimulation(_SimulatedPlateWithWater):
     for tenths, drop in zip(_get_fields(sent[-1], "fp"), drops):
       self.assertAlmostEqual(tenths, drop * 10, delta=1)
 
-  async def test_auto_surface_following_under_off_follows_from_the_liquid_height(self):
-    sent = self._record_aspirations()
+  async def test_auto_surface_following_with_a_liquid_height_is_off_and_follows_from_it(self):
+    sent = self._record_aspirations("P1ZL", "P2ZL")
     well = self.wells[0]
+    drop = 3.0 - well.compute_height_from_volume(well.compute_volume_from_height(3.0) - 30.0)
+    # A liquid height given is the surface: OFF, given or not, never a search; per container.
     await self.pipettes.aspirate(
       [well],
       piston_volumes=[30.0],
@@ -4454,8 +4537,15 @@ class TestAspirateInSimulation(_SimulatedPlateWithWater):
       lld_mode=Pipettes.LLDMode.OFF,
       auto_surface_following=True,
     )
-    drop = 3.0 - well.compute_height_from_volume(well.compute_volume_from_height(3.0) - 30.0)
-    self.assertAlmostEqual(_get_fields(sent[0], "fp")[0], drop * 10, delta=1)
+    await self.pipettes.aspirate(
+      self.wells[:2],
+      piston_volumes=[30.0, 20.0],
+      liquid_heights=[3.0, None],
+      auto_surface_following=True,
+    )
+    self.assertEqual([c[:4] for c in sent], ["C0AS", "P2ZL", "C0AS"])
+    for command in (sent[0], sent[2]):
+      self.assertAlmostEqual(_get_fields(command, "fp")[0], drop * 10, delta=1)
 
   async def test_two_channels_in_one_container_follow_what_both_draw(self):
     from pylabrobot.resources import PetriDish
@@ -4497,6 +4587,46 @@ class TestAspirateInSimulation(_SimulatedPlateWithWater):
     drop = well.compute_height_from_volume(150.0) - well.compute_height_from_volume(120.0)
     self.assertAlmostEqual(_get_fields(sent[-1], "mh")[0], drop * 10, delta=1)
     self.assertEqual(_get_fields(sent[-1], "fp")[0], 0)
+
+  async def test_a_liquid_height_under_0_over_the_depth_or_0_to_draw_from_is_refused(self):
+    from pylabrobot.lib.liquid_handling.mix import Mix
+
+    sent = self._record_aspirations("P1ZL", "C0DS")
+    well = self.wells[0]
+    bottom = well.get_location_wrt(self.deck, "c", "c", "cavity_bottom").z
+    depth = well.get_location_wrt(self.deck, "c", "c", "t").z - bottom
+    auto_mix = Mix(volume=10.0, repetitions=1, flow_rate=50.0, auto_surface_following=True)
+    refused: List[Tuple[Any, Dict[str, Any]]] = [
+      (self.pipettes.aspirate, {"liquid_heights": [-1.0]}),
+      (self.pipettes.dispense, {"liquid_heights": [-1.0]}),
+      (self.pipettes.aspirate, {"liquid_heights": [depth + 1.0]}),
+      (self.pipettes.dispense, {"liquid_heights": [depth + 1.0]}),
+      (self.pipettes.aspirate, {"liquid_heights": [0.0], "auto_surface_following": True}),
+      (self.pipettes.aspirate, {"liquid_heights": [0.0], "pre_mixes": [auto_mix]}),
+    ]
+    for call, kwargs in refused:
+      with (
+        self.subTest(call=call.__name__, refused=kwargs),
+        self.assertRaises(ValueError),
+      ):
+        await call([well], piston_volumes=[10.0], **kwargs)
+    self.assertEqual(sent, [])
+    # A dispense into an empty container starts at its cavity bottom plus offset z, with no
+    # immersion and no warning, and follows the surface up from 0.
+    await self.pipettes.aspirate([well], piston_volumes=[10.0])
+    empty = self.wells[3]
+    empty.tracker.set_volume(0.0)
+    with self.assertNoLogs("pylabrobot.hamilton.star.driver.features.pipettes", "WARNING"):
+      await self.pipettes.dispense(
+        [empty],
+        piston_volumes=[10.0],
+        offsets=[Coordinate(0.0, 0.0, -1.0)],
+        liquid_heights=[0.0],
+        auto_surface_following=True,
+      )
+    floor = empty.get_location_wrt(self.deck, "c", "c", "cavity_bottom").z
+    self.assertIn(f"zl{round((floor - 1.0) * 10):04}", sent[-1])
+    self.assertGreater(_get_fields(sent[-1], "fp")[0], 0)
 
   async def test_auto_surface_following_refused_beside_a_distance_or_without_a_surface(self):
     from pylabrobot.lib.liquid_handling.mix import Mix
@@ -4562,19 +4692,24 @@ class TestAspirateInSimulation(_SimulatedPlateWithWater):
   async def test_a_searched_tip_starts_its_immersion_under_the_surface_above_the_floor(self):
     sent = self._record_aspirations("P1ZA", "P2ZA", "P3ZA", "P1AA", "P2AA", "P3AA")
     modes = [Pipettes.LLDMode.CAPACITIVE, Pipettes.LLDMode.CAPACITIVE, Pipettes.LLDMode.OFF]
-    await self.pipettes.aspirate(
-      self.wells[:3], [10.0] * 3, lld_mode=modes, immersion_depths=[3.0, 50.0, 1.5]
-    )
-    # The firmware immerses only after a search of its own: a searched tip is sent its immersion
-    # in the start height, no lower than the floor, and 0 as ip; the OFF tip keeps its ip.
+    with self.assertLogs("pylabrobot.hamilton.star.driver.features.pipettes", "WARNING") as logs:
+      await self.pipettes.aspirate(
+        self.wells[:3], [10.0] * 3, lld_mode=modes, immersion_depths=[3.0, 50.0, 1.5]
+      )
+    # The firmware immerses only after a search of its own: every tip is sent its immersion in
+    # the start height, no lower than the floor, and 0 as ip. Given depths past it warn.
+    self.assertEqual(len(logs.output), 2)
+    # The floor is 0.5 mm under the cavity bottom, its tolerance.
     a1 = int(self._surface_field(self.wells[0], 150.0)) - 30
-    b1 = self._surface_field(self.wells[1], 0.0)
-    c1 = self._surface_field(self.wells[2], 0.0)
-    self.assertIn(f"zl{a1:04} {b1} {c1}", sent[-1])
-    self.assertIn("ip0000 0000 0015", sent[-1])
-    # After their approach moves, the two searched tips are taken there at the search's 10 mm/s;
-    # the OFF tip is not.
-    speed = self.pipettes.configuration.z_drive_mm_to_increments(10.0)
+    b1, c1 = (
+      round((well.get_location_wrt(self.deck, "c", "c", "cavity_bottom").z - 0.5) * 10)
+      for well in self.wells[1:3]
+    )
+    self.assertIn(f"zl{a1:04} {b1:04} {c1:04}", sent[-1])
+    self.assertIn("ip0000 0000 0000", sent[-1])
+    # After their approach moves, the two searched tips are taken there at the water class's
+    # 2 mm/s swap speed; the OFF tip is not.
+    speed = self.pipettes.configuration.z_drive_mm_to_increments(2.0)
     default = self.pipettes.configuration.z_drive_mm_to_increments(self.pipettes.default_z_speed)
     self.assertEqual(
       [c[:4] for c in sent],
@@ -4601,19 +4736,20 @@ class TestAspirateInSimulation(_SimulatedPlateWithWater):
     self.assertEqual(wells[0].tracker.get_used_volume(), 150.0)
 
   async def test_a_surface_outside_the_height_volume_data_is_a_warning_not_a_refusal(self):
-    sent = self._record_aspirations()
     # The plate modelled 1 mm lower than it sits: the 350 uL well's surface is found higher above
-    # its modelled cavity bottom than the data reaches.
+    # its modelled cavity bottom than the data reaches. The simulator answers the search from the
+    # tracker itself, so the search is stood in for.
     self.wells[0].tracker.set_volume(350.0)
+    surface = self.wells[0].get_location_wrt(self.deck, "c", "c", "cavity_bottom").z
+    surface += self.wells[0].compute_height_from_volume(350.0) + 1.0
+    self.pipettes._probe_batch_liquid_heights = unittest.mock.AsyncMock(  # type: ignore[method-assign]
+      return_value={0: [round(surface, 2)]}
+    )
+    sent = self._record_aspirations()
     with self.assertLogs(
       "pylabrobot.hamilton.star.driver.features.pipettes", level="WARNING"
     ) as logs:
-      await self.pipettes.aspirate(
-        self.wells[:1],
-        [10.0],
-        offsets=[Coordinate(0.0, 0.0, -1.0)],
-        lld_mode=Pipettes.LLDMode.CAPACITIVE,
-      )
+      await self.pipettes.aspirate(self.wells[:1], [10.0], lld_mode=Pipettes.LLDMode.CAPACITIVE)
     self.assertEqual(len(sent), 1)
     self.assertEqual(len(logs.output), 1)
     self.assertIn("outside its height-volume data", logs.output[0])
@@ -4663,13 +4799,14 @@ class TestAspirateInSimulation(_SimulatedPlateWithWater):
     self.assertIn(f"zc{start:05}", sent[4])
     self.assertIn(f"lp{round((top + 2.0) * 10):04}", sent[-1])
     floor = f"{int(self._surface_field(self.wells[3], 0.0)) + 2:04}"
-    # The lowest tip is C1's, immersed to its floor, under the one that touched.
-    self.assertIn(f"th{self._surface_field(self.wells[2], 0.0)}te2450", sent[-1])
-    # The OFF channel draws at the cavity bottom, the searched ones 2 mm under the liquid found,
-    # C1's 50 uL standing less than that, so at its floor.
+    # The OFF channel draws at the cavity bottom, the searched ones 2 mm under the liquid found:
+    # C1's 50 uL stand 1.69 mm, within the 0.5 mm the floor sits under the cavity bottom.
     bottom = self._surface_field(self.wells[0], 0.0)
     b1 = int(self._surface_field(self.wells[1], 100.0)) - 20
-    self.assertIn(f"zl{bottom} {b1:04} {bottom} {floor}", sent[-1])
+    c1 = int(self._surface_field(self.wells[2], 50.0)) - 20
+    # The lowest tip is C1's, under the one that touched.
+    self.assertIn(f"th{c1:04}te2450", sent[-1])
+    self.assertIn(f"zl{bottom} {b1:04} {c1:04} {floor}", sent[-1])
 
   async def test_a_z_touch_starts_above_the_liquid_a_well_holds(self):
     sent = self._record_aspirations("P1ZH")
@@ -4691,15 +4828,141 @@ class TestAspirateInSimulation(_SimulatedPlateWithWater):
         self.wells[3:4], piston_volumes=[10.0], lld_mode=Pipettes.LLDMode.ZTOUCH
       )
     # Approach to the top, the touch, the draw 0.2 mm off the floor with zx there and the LLD off;
-    # the empty well gives nothing and the air is an info line, not a warning.
+    # the model shows the well empty, so the air is an info line, and nothing warns.
     self.assertEqual([c[:4] for c in sent], ["P1ZA", "P1ZH", "C0AS"])
     floor = f"{int(self._surface_field(self.wells[3], 0.0)) + 2:04}"
     self.assertIn(f"th{floor}te2450", sent[-1])
     self.assertIn(f"zl{floor}", sent[-1])
     self.assertIn(f"zx{floor}", sent[-1])
     self.assertIn("lm0", sent[-1])
-    self.assertTrue(any("Z touch" in line and "WARNING" in line for line in logs.output))
+    self.assertFalse(any("WARNING" in line for line in logs.output))
     self.assertTrue(any("rest is air" in line and "INFO" in line for line in logs.output))
+
+  async def test_a_z_touch_without_volume_tracking_warns_the_draw_may_be_air(self):
+    from pylabrobot.resources import set_volume_tracking
+
+    set_volume_tracking(False)
+    self._record_aspirations()
+    with self.assertLogs("pylabrobot.hamilton.star.driver.features.pipettes", "WARNING") as logs:
+      await self.pipettes.aspirate(
+        self.wells[3:4], piston_volumes=[10.0], lld_mode=Pipettes.LLDMode.ZTOUCH
+      )
+    self.assertTrue(any("air where no liquid is" in line for line in logs.output))
+
+  async def test_a_z_touch_into_liquid_higher_than_the_tip_overhang_is_refused(self):
+    from pylabrobot.resources import Container
+
+    # 400 mm2 across: 400 uL a millimetre. The tip overhang is 51.9 mm.
+    tube = Container(
+      name="tube",
+      size_x=20.0,
+      size_y=20.0,
+      size_z=100.0,
+      material_z_thickness=1.0,
+      height_volume_data={0.0: 0.0, 99.0: 39_600.0},
+    )
+    self.deck.assign_child_resource(tube, location=Coordinate(250.0, 200.0, 100.0))
+    sent = self._record_aspirations("P1ZA", "P1ZH", "C0DS")
+    tube.tracker.set_volume(60.0 * 400.0)
+    with self.assertRaises(ValueError) as refused:
+      await self.pipettes.aspirate([tube], piston_volumes=[10.0], lld_mode=Pipettes.LLDMode.ZTOUCH)
+    self.assertIn("overhang", str(refused.exception))
+    # 51.85 mm stands, under the overhang; the 30 uL dispensed take it over.
+    await self.pipettes.aspirate(self.wells[:1], piston_volumes=[30.0])
+    sent.clear()
+    tube.tracker.set_volume(51.85 * 400.0)
+    with self.assertRaises(ValueError):
+      await self.pipettes.dispense([tube], piston_volumes=[30.0], lld_mode=Pipettes.LLDMode.ZTOUCH)
+    self.assertEqual(sent, [])
+
+  async def test_a_z_touch_ignores_an_immersion_depth_with_a_warning(self):
+    sent = self._record_aspirations()
+    with self.assertLogs("pylabrobot.hamilton.star.driver.features.pipettes", "WARNING") as logs:
+      await self.pipettes.aspirate(
+        self.wells[3:4],
+        piston_volumes=[10.0],
+        lld_mode=Pipettes.LLDMode.ZTOUCH,
+        immersion_depths=[1.0],
+      )
+    self.assertTrue(any("cannot be executed together" in line for line in logs.output))
+    floor = f"{int(self._surface_field(self.wells[3], 0.0)) + 2:04}"
+    self.assertIn(f"zl{floor}", sent[-1])
+    self.assertIn("ip0000", sent[-1])
+
+  async def test_default_swap_speed_is_checked_against_the_channels_range_on_assignment(self):
+    self.pipettes.default_swap_speed = 160.0
+    for speed in (0.2, 160.1):
+      with self.subTest(speed=speed), self.assertRaises(ValueError):
+        self.pipettes.default_swap_speed = speed
+    self.assertEqual(self.pipettes.default_swap_speed, 160.0)
+
+  async def test_default_search_and_approach_speeds_are_checked_against_the_channels_range(self):
+    for name in ("default_search_speed", "default_approach_speed"):
+      setattr(self.pipettes, name, 160.0)
+      for speed in (0.1, 161.0):
+        with self.subTest(name=name, speed=speed), self.assertRaisesRegex(ValueError, name):
+          setattr(self.pipettes, name, speed)
+      self.assertEqual(getattr(self.pipettes, name), 160.0)
+
+  async def test_the_channels_go_down_to_their_searches_at_the_approach_speed(self):
+    self.pipettes.default_approach_speed = 50.0
+    sent = self._record_aspirations("P1ZA", "P2ZA", "P3ZA")
+    modes = [Pipettes.LLDMode.CAPACITIVE, Pipettes.LLDMode.OFF, Pipettes.LLDMode.ZTOUCH]
+    increments = self.pipettes.configuration.z_drive_mm_to_increments
+    for command in (self.pipettes.aspirate, self.pipettes.dispense):
+      for given, speed in ((None, 50.0), (80.0, 80.0)):
+        with self.subTest(command=command.__name__, given=given):
+          sent.clear()
+          await command(
+            self.wells[:3], piston_volumes=[0.0] * 3, lld_mode=modes, approach_speed=given
+          )
+          first = {move[:4]: move for move in reversed(sent) if move[2:4] == "ZA"}
+          # The channel under OFF has no search to go down to.
+          self.assertEqual(sorted(first), ["P1ZA", "P3ZA"])
+          for move in first.values():
+            self.assertIn(f"zv{increments(speed):05}", move)
+
+  async def test_each_channel_searches_at_its_own_speed(self):
+    self.pipettes.default_search_speed = 5.0
+    sent = self._record_aspirations("P2ZL", "P3ZE", "P4ZH")
+    modes = [
+      Pipettes.LLDMode.OFF,
+      Pipettes.LLDMode.CAPACITIVE,
+      Pipettes.LLDMode.PRESSURE,
+      Pipettes.LLDMode.ZTOUCH,
+    ]
+    increments = self.pipettes.configuration.z_drive_mm_to_increments
+    for given, expected in (
+      ([None, 8.0, None, 12.0], (8.0, 5.0, 12.0)),
+      (7.0, (7.0, 7.0, 7.0)),
+      (None, (5.0, 5.0, 5.0)),
+    ):
+      with self.subTest(given=given):
+        sent.clear()
+        await self.pipettes.aspirate(
+          self.wells, piston_volumes=[5.0] * 4, lld_mode=modes, search_speed=given
+        )
+        by_command = {command[:4]: command for command in sent}
+        for command, field, speed in zip(("P2ZL", "P3ZE", "P4ZH"), ("zl", "zl", "zu"), expected):
+          self.assertIn(f"{field}{increments(speed):05}", by_command[command])
+
+  async def test_a_speed_without_effect_or_out_of_range_is_refused_before_moving(self):
+    sent = self._record_aspirations("C0DS", "C0JM", "P1ZA", "P1ZL", "P2ZA", "P2ZL")
+    found = Pipettes.LLDMode.CAPACITIVE
+    for command in (self.pipettes.aspirate, self.pipettes.dispense):
+      for refused in (
+        dict(search_speed=5.0),
+        dict(search_speed=[5.0, 5.0], lld_mode=[found, Pipettes.LLDMode.OFF]),
+        dict(search_speed=[5.0], lld_mode=found),
+        dict(search_speed=0.1, lld_mode=found),
+        dict(search_speed=[5.0, 161.0], lld_mode=found),
+        dict(approach_speed=50.0),
+        dict(approach_speed=161.0, lld_mode=found),
+      ):
+        with self.subTest(command=command.__name__, refused=str(refused)):
+          with self.assertRaisesRegex(ValueError, next(iter(refused))):
+            await command(self.wells[:2], piston_volumes=[0.0, 0.0], **refused)  # type: ignore[arg-type]
+    self.assertEqual(sent, [])
 
   async def test_dual_is_not_implemented(self):
     with self.assertRaises(NotImplementedError):
@@ -4820,8 +5083,9 @@ class TestAspirateInSimulation(_SimulatedPlateWithWater):
     bottom = self.wells[0].get_location_wrt(self.deck, "c", "c", "cavity_bottom").z
     await self.pipettes.aspirate(self.wells[:1], [10.0])
     self.assertIn(f"zl{round(bottom * 10):04}", sent[0])
-    await self.pipettes.aspirate(self.wells[:1], [10.0], liquid_heights=[2.0])
-    self.assertIn(f"zl{round((bottom + 2.0) * 10):04}", sent[1])
+    # A liquid height is the surface: the default 2 mm under it.
+    await self.pipettes.aspirate(self.wells[:1], [10.0], liquid_heights=[5.0])
+    self.assertIn(f"zl{round((bottom + 3.0) * 10):04}", sent[1])
     # A capacitive search first: the simulator answers it from the tracker, the surface it found
     # is sent, and with tracking off the tracker is left alone.
     await self.pipettes.aspirate(self.wells[:1], [10.0], lld_mode=Pipettes.LLDMode.CAPACITIVE)
@@ -4840,26 +5104,28 @@ class TestAspirateInSimulation(_SimulatedPlateWithWater):
     self.assertIn("finds the surface itself", str(refused.exception))
     self.assertEqual(sent, [])
 
-  async def test_a_surface_found_below_the_modelled_floor_moves_the_floor_sent(self):
-    sent = self._record_aspirations("P1ZL")
-    # The plate modelled 2 mm higher than it sits: the 50 uL well's surface, 1.69 mm up, is found
-    # a third of a millimetre below the modelled cavity bottom, within the 1 mm the search runs
-    # past it; the read is in tenths.
+  async def test_a_surface_found_below_the_modelled_floor_is_capped_at_the_floor_sent(self):
+    # The plate sits lower than modelled: the surface is found 0.35 mm below the modelled cavity
+    # bottom, within the 1 mm the search runs past it. The simulator answers the search from the
+    # tracker itself, so the search is stood in for.
+    bottom = self.wells[2].get_location_wrt(self.deck, "c", "c", "cavity_bottom").z
+    self.pipettes._probe_batch_liquid_heights = unittest.mock.AsyncMock(  # type: ignore[method-assign]
+      return_value={0: [round(bottom - 0.35, 2)]}
+    )
+    sent = self._record_aspirations()
     with self.assertLogs(
       "pylabrobot.hamilton.star.driver.features.pipettes", level="WARNING"
     ) as logs:
-      await self.pipettes.aspirate(
-        self.wells[2:3],
-        [10.0],
-        offsets=[Coordinate(0.0, 0.0, 2.0)],
-        lld_mode=Pipettes.LLDMode.CAPACITIVE,
-      )
-    self.assertEqual([c[:4] for c in sent], ["P1ZL", "C0AS"])
-    self.assertEqual(len(logs.output), 1)
-    self.assertIn("0.35 mm below its modelled cavity bottom; the floor sent", logs.output[0])
-    surface = self._surface_field(self.wells[2], 50.0)
-    self.assertIn(f"zl{surface}", sent[1])
-    self.assertIn(f"zx{surface}", sent[1])
+      await self.pipettes.aspirate(self.wells[2:3], [10.0], lld_mode=Pipettes.LLDMode.CAPACITIVE)
+    self.assertEqual([c[:4] for c in sent], ["C0AS"])
+    self.assertEqual(len(logs.output), 2)
+    self.assertIn("0.35 mm below its modelled cavity bottom", logs.output[0])
+    # The floor stays 0.5 mm under the modelled cavity bottom: 0.15 mm under the surface, the
+    # default 2 mm capped there, with a warning.
+    self.assertIn("immersion depth 2.00 -> 0.15 mm", logs.output[1])
+    floor = f"{round((bottom - 0.5) * 10):04}"
+    self.assertIn(f"zl{floor}", sent[0])
+    self.assertIn(f"zx{floor}", sent[0])
     self.assertEqual(self.wells[2].tracker.get_used_volume(), 40.0)
 
 
@@ -5120,7 +5386,7 @@ class TestDispenseInOneMove(unittest.IsolatedAsyncioTestCase):
       )
     self.fw.assert_not_awaited()
 
-  async def test_defaults_are_legacys_and_the_fields_are_tenths(self):
+  async def test_defaults_are_legacys_but_the_swap_speed_and_the_fields_are_tenths(self):
     await self.pipettes._dispense_in_one_move(
       [0, 1], self.locations, self.searches, self.floors, [100.0, 50.0]
     )
@@ -5138,7 +5404,7 @@ class TestDispenseInOneMove(unittest.IsolatedAsyncioTestCase):
     self.assertEqual(
       (sent["minimum_traverse_height_start"], sent["minimum_z_end_position"]), (traverse, traverse)
     )
-    self.assertEqual((sent["swap_speed"], sent["settling_time"]), ([100, 100], [0, 0]))
+    self.assertEqual((sent["swap_speed"], sent["settling_time"]), ([40, 40], [0, 0]))
     self.assertEqual(sent["side_touch_off_distance"], 0)
     self.assertEqual((sent["mix_cycles"], sent["mix_speed"]), ([0, 0], [10, 10]))
     self.assertEqual((sent["tadm_algorithm"], sent["recording_mode"]), (False, 0))
@@ -5213,6 +5479,27 @@ class TestDispenseInSimulation(_SimulatedPlateWithWater):
   def _field(self, well, height: float) -> str:
     bottom = well.get_location_wrt(self.deck, "c", "c", "cavity_bottom").z
     return f"{round((bottom + height) * 10):04}"
+
+  async def test_off_starts_under_the_liquid_height_its_default_capped_at_the_floor(self):
+    await self.pipettes.aspirate(self.wells[:2], piston_volumes=[20.0, 20.0])
+    sent = self._record()
+    # A liquid height is the surface: 2 mm under it, or at the floor 0.5 mm under the cavity
+    # bottom, with a warning.
+    with self.assertLogs("pylabrobot.hamilton.star.driver.features.pipettes", "WARNING") as logs:
+      await self.pipettes.dispense(
+        self.wells[2:4], piston_volumes=[5.0, 5.0], liquid_heights=[5.0, 1.0]
+      )
+    self.assertEqual(len(logs.output), 1)
+    self.assertIn("immersion depth 2.00 -> 1.50 mm", logs.output[0])
+    self.assertIn(
+      f"zl{self._field(self.wells[2], 3.0)} {self._field(self.wells[3], -0.5)}", sent[0]
+    )
+    self.assertIn("ip0000 0000", sent[0])
+    # One given is honoured, in the start height.
+    await self.pipettes.dispense(
+      self.wells[2:3], piston_volumes=[5.0], liquid_heights=[5.0], immersion_depths=[0.5]
+    )
+    self.assertIn(f"zl{self._field(self.wells[2], 4.5)}", sent[1])
 
   async def test_the_aspirate_and_the_dispense_carry_the_tadm_settings(self):
     sent = self._record("C0AS")
@@ -5424,11 +5711,12 @@ class TestDispenseInSimulation(_SimulatedPlateWithWater):
   async def test_a_negative_value_is_refused_before_anything_moves(self):
     await self.pipettes.aspirate(self.wells[:1], piston_volumes=[30.0])
     sent = self._record("")
-    for call, kwargs in (
+    refused: List[Tuple[Any, Dict[str, Any]]] = [
       (self.pipettes.dispense, {"settling_times": [-1.0]}),
       (self.pipettes.dispense, {"blow_out_air_volumes": [-1.0]}),
       (self.pipettes.aspirate, {"swap_speeds": [-1.0]}),
-    ):
+    ]
+    for call, kwargs in refused:
       with self.assertRaisesRegex(ValueError, "must not be negative"):
         await call(self.wells[1:2], piston_volumes=[2.0], **kwargs)
     # Only requests went out: the tip and piston reads every call starts with.

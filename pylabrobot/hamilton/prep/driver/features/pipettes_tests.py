@@ -395,11 +395,12 @@ def test_aspirate_takes_volumes_by_a_liquid_class_or_piston_volumes_as_given():
     assert p.pipettes is not None
     well = plate.get_item("A1")
     await p.pipettes.pick_up_tips([tip_rack.get_item("A1")], use_channels=[0])
-    for kwargs, match in (
+    refused: List[Tuple[Dict[str, Any], str]] = [
       ({}, "not both and not neither"),
       ({"volumes": [5.0], "piston_volumes": [5.0]}, "not both and not neither"),
       ({"volumes": [5.0]}, "no liquid class is known for channel 0"),
-    ):
+    ]
+    for kwargs, match in refused:
       with pytest.raises(ValueError, match=match):
         await p.pipettes.aspirate([well], use_channels=[0], liquid_heights=[2.0], **kwargs)
     sent = _record(p)
@@ -421,6 +422,32 @@ def test_aspirate_takes_volumes_by_a_liquid_class_or_piston_volumes_as_given():
     entry = next(c for c in sent if isinstance(c, _ASPIRATE_COMMANDS)).aspirate_parameters[0]
     assert entry.common.liquid_volume == pytest.approx(5.0)
     assert entry.common.liquid_speed == pytest.approx(11.0)
+    # An immersion depth of the class's is refused, not dropped.
+    for phase, move in (("aspiration", p.pipettes.aspirate), ("dispense", p.pipettes.dispense)):
+      immersed = HamiltonLiquidClass(**{**water.serialize(), f"{phase}_immersion_depth": 1.0})
+      call: Dict[str, Any] = dict(
+        piston_volumes=[5.0],
+        hamilton_liquid_classes=[immersed],
+        use_channels=[0],
+        liquid_heights=[3.0],
+      )
+      with pytest.raises(ValueError, match="no immersion depth from a liquid class"):
+        await move([well], **call)
+      await move([well], **call, immersion_depths=[1.0])
+      # So is a pull-out distance, unless the call says where the tip rises to.
+      call["hamilton_liquid_classes"] = [
+        HamiltonLiquidClass(
+          **{
+            **water.serialize(),
+            "dispense_stop_back_volume": None,
+            f"{phase}_pull_out_distance": 5.0,
+          }
+        )
+      ]
+      with pytest.raises(ValueError, match="no pull-out distance from a liquid class"):
+        await move([well], **call)
+      await move([well], **call, pull_out_distances_transport_air=[5.0])
+      await move([well], **call, z_air=[150.0])
     await p.stop()
 
   _run(_t())
@@ -463,7 +490,7 @@ def test_aspirate_and_dispense_take_the_tips_water_class(rack):
       assert entry.common.z_liquid_exit_speed == pytest.approx(water.aspiration_swap_speed)
       assert entry.common.settling_time == pytest.approx(water.aspiration_settling_time)
       assert entry.aspirate.blowout_volume == pytest.approx(water.aspiration_blow_out_volume)
-      assert entry.aspirate.prewet_volume == pytest.approx(water.aspiration_over_aspirate_volume)
+      assert entry.aspirate.prewet_volume == pytest.approx(water.aspiration_pre_wetting_volume)
     sent.clear()
     await p.pipettes.dispense(plate["C1:D1"], volumes=volumes, use_channels=[0, 1])
     (command,) = [c for c in sent if hasattr(c, "dispense_parameters")]
@@ -493,10 +520,9 @@ def test_a_driver_given_its_own_table_looks_up_there_once_per_container():
     aspiration_blow_out_volume=1.5,
     aspiration_swap_speed=3.0,
     aspiration_settling_time=0.25,
-    aspiration_over_aspirate_volume=2.5,
+    aspiration_pre_wetting_volume=2.5,
     aspiration_clot_retract_height=0.0,
     dispense_flow_rate=21.0,
-    dispense_mode=2.0,
     dispense_mix_flow_rate=22.0,
     dispense_air_transport_volume=0.5,
     dispense_blow_out_volume=0.0,
