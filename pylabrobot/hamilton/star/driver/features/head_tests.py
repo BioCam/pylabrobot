@@ -1753,29 +1753,44 @@ class TestHead96AspirateDispense(unittest.IsolatedAsyncioTestCase):
 
   async def test_a_minimum_height_over_an_off_surface_is_refused_before_moving(self):
     bottom = self.plate.get_item("A1").get_location_wrt(self.deck, "c", "c", "cavity_bottom").z
-    await self.head.aspirate(self.plate, piston_volume=10.0)
+    await self.head.aspirate(self.plate, piston_volume=20.0)
     self.sent.clear()
-    given: Dict[str, Any] = {
-      "liquid_height": 1.0,
-      "minimum_allowed_z_position_during": bottom + 1.5,
-    }
-    refused = "holds the tips over the surface"
-    with self.assertRaisesRegex(ValueError, refused):
-      await self.head.aspirate(self.plate, piston_volume=10.0, **given)
-    with self.assertRaisesRegex(ValueError, refused):
-      await self.head.dispense(self.plate, piston_volume=10.0, **given)
-    with self.assertRaisesRegex(ValueError, refused):
-      await self.head.mix(self.plate, Mix(volume=10.0, repetitions=1, flow_rate=100.0), **given)
-    self.assertEqual(self.sent, [])
-    # A negative immersion depth holds them over the surface on purpose.
-    await self.head.aspirate(
-      self.plate,
-      piston_volume=10.0,
-      liquid_height=1.0,
-      immersion_depth=-1.0,
-      minimum_allowed_z_position_during=bottom + 1.5,
-    )
-    self.assertEqual(self.sent[-1][1]["liquid_surface_no_lld"], round((bottom + 2.0) * 10))
+    for command in (self.head.aspirate, self.head.dispense):
+      for liquid_height in (1.0, None):
+        with self.subTest(command=command.__name__, liquid_height=liquid_height):
+          with self.assertRaisesRegex(ValueError, "holds the tips over the surface"):
+            await command(
+              self.plate,
+              piston_volume=10.0,
+              liquid_height=liquid_height,
+              minimum_allowed_z_position_during=bottom + 1.5,
+            )
+      self.assertEqual(self.sent, [])
+      # At the surface, as exactly as a caller reads it off the deck, it holds no tip over it.
+      await command(
+        self.plate, piston_volume=10.0, minimum_allowed_z_position_during=bottom + 0.004
+      )
+      fields = self.sent[-1][1]
+      self.assertEqual(fields["liquid_surface_no_lld"], round(bottom * 10))
+      self.assertEqual(fields["minimum_height"], fields["liquid_surface_no_lld"])
+      # A negative immersion depth holds them over the surface on purpose.
+      await command(
+        self.plate,
+        piston_volume=1.0,
+        liquid_height=1.0,
+        immersion_depth=-1.0,
+        minimum_allowed_z_position_during=bottom + 1.5,
+      )
+      self.assertEqual(self.sent[-1][1]["liquid_surface_no_lld"], round((bottom + 2.0) * 10))
+      self.sent.clear()
+    # A mix is placed the same.
+    with self.assertRaisesRegex(ValueError, "holds the tips over the surface"):
+      await self.head.mix(
+        self.plate,
+        Mix(volume=10.0, repetitions=1, flow_rate=100.0),
+        liquid_height=1.0,
+        minimum_allowed_z_position_during=bottom + 1.5,
+      )
 
   async def test_a_mix_of_an_immersed_head_follows_no_lower_than_the_floor(self):
     bottom = self.plate.get_item("A1").get_location_wrt(self.deck, "c", "c", "cavity_bottom").z

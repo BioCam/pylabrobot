@@ -5938,7 +5938,7 @@ class Pipettes:
     ]
     # The floor sent is the caller's when given; the heights are still measured from the cavity
     # bottom, since the liquid stands on that.
-    sent_floors = list(given_floors) if given_floors is not None else list(floors)
+    sent_floors = [round(floor, 2) for floor in (floors if given_floors is None else given_floors)]
     tops = [c.get_location_wrt(deck, "c", "c", "t").z + z for c, z in zip(containers, dz)]
     searches = [
       round(

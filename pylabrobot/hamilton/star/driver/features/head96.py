@@ -2520,11 +2520,10 @@ class Head96(Head):
     surface = round(a1.z + (liquid_height or 0.0), 2)
     # The lowest the tips may go: the cavity bottom, `offset` z included under OFF; under
     # CAPACITIVE the surface is found, and `offset` z moves nothing.
-    limit = (
-      round(bottom if searched else a1.z, 2)
-      if minimum_allowed_z_position_during is None
-      else minimum_allowed_z_position_during
-    )
+    limit = bottom if searched else a1.z
+    if minimum_allowed_z_position_during is not None:
+      limit = minimum_allowed_z_position_during
+    limit = round(limit, 2)
     start = minimum_traverse_height_start
     if not searched:
       await self._require_iswap_parked()
@@ -3235,11 +3234,10 @@ class Head96(Head):
     surface = round(a1.z + (liquid_height or 0.0), 2)
     # The lowest the tips may go: the cavity bottom, `offset` z included under OFF; under
     # CAPACITIVE the surface is found, and `offset` z moves nothing.
-    limit = (
-      round(bottom if searched else a1.z, 2)
-      if minimum_allowed_z_position_during is None
-      else minimum_allowed_z_position_during
-    )
+    limit = bottom if searched else a1.z
+    if minimum_allowed_z_position_during is not None:
+      limit = minimum_allowed_z_position_during
+    limit = round(limit, 2)
     start = minimum_traverse_height_start
     if not searched:
       await self._require_iswap_parked()
@@ -3471,11 +3469,10 @@ class Head96(Head):
     # `offset` z moves nothing.
     shifted = bottom if searched else a1.z
     # The lowest the tips may go.
-    lowest = (
-      round(shifted, 2)
-      if minimum_allowed_z_position_during is None
-      else minimum_allowed_z_position_during
-    )
+    lowest = shifted
+    if minimum_allowed_z_position_during is not None:
+      lowest = minimum_allowed_z_position_during
+    lowest = round(lowest, 2)
     # A container under all 96 gives what every channel draws; a well gives one's.
     channels = sum(t is not None for t in self._get_mounted_tips())
     per_draw = mix.volume * (
