@@ -1,5 +1,4 @@
-"""The legacy backends' own Vantage liquid classes, frozen as they were when the v1 class began
-to check its values."""
+"""The legacy Vantage backend's own liquid classes, separate from the v1 ones."""
 
 from typing import Dict, Optional, Tuple
 

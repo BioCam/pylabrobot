@@ -1,5 +1,4 @@
-"""The legacy backends' own STAR liquid classes, frozen as they were when the v1 class began
-to check its values."""
+"""The legacy STAR backend's own liquid classes, separate from the v1 ones."""
 
 from typing import Dict, Optional, Tuple
 
