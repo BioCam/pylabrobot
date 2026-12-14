@@ -679,10 +679,10 @@ class TestMix(unittest.IsolatedAsyncioTestCase):
       self.sent,
       [
         f"H0PA{head}dj1da00259dv10341dc00000zd0000zh47710to000",
-        f"H0PA{head}dj1da05170dv10341dc00000zd0000zh47630to000",
-        f"H0PB{head}db05170dv10341dd0000ze0000zh47630du00000",
-        f"H0PA{head}dj1da05170dv10341dc00000zd0000zh47630to000",
-        f"H0PB{head}db05170dv10341dd0000ze0000zh47630du00000",
+        f"H0PA{head}dj1da05170dv10341dc00000zd0000zh47730to000",
+        f"H0PB{head}db05170dv10341dd0000ze0000zh47730du00000",
+        f"H0PA{head}dj1da05170dv10341dc00000zd0000zh47730to000",
+        f"H0PB{head}db05170dv10341dd0000ze0000zh47730du00000",
         f"H0PB{head}db00259dv10341dd0000ze0000zh36100du00000",
       ],
     )
@@ -847,7 +847,7 @@ class TestMix(unittest.IsolatedAsyncioTestCase):
     moves = [command for command in order if command.startswith("H0ZA")]
     self.assertIn(await self._get_start(order, 3.0), moves[-2])
 
-  async def test_a_start_past_the_bottom_s_tolerance_is_raised_and_warns(self):
+  async def test_a_start_past_the_cavity_bottom_is_raised_and_warns(self):
     order = await self._record_lld()
     with self.assertLogs("pylabrobot.hamilton.star.driver.features.head96", "WARNING") as logs:
       await self.head.mix(
@@ -856,7 +856,7 @@ class TestMix(unittest.IsolatedAsyncioTestCase):
         liquid_height=1.0,
       )
     self.assertIn("plate_well_A1", logs.output[0])
-    start = await self._get_start(order, -0.5)
+    start = await self._get_start(order, 0.0)
     self.assertTrue(any(start in move for move in order if move.startswith("H0ZA")))
     strokes = [command for command in order if command[2:4] in ("PA", "PB")]
     self.assertIn("zd0000", strokes[1])
@@ -884,9 +884,9 @@ class TestMix(unittest.IsolatedAsyncioTestCase):
     # Into the well at `default_swap_speed`, 4 mm/s.
     self.assertEqual(moves[2], "H0ZAza48310zv00800zr080000zw15")
     draw, expel = [command for command in order if command[2:4] in ("PA", "PB")][1:3]
-    # Their limit moves with offset z too: 0.5 mm under the bottom, 3 mm up.
-    self.assertTrue(draw.endswith("zd0000zh48230to000"))
-    self.assertTrue(expel.endswith("ze0000zh48230du00000"))
+    # Their limit moves with offset z too.
+    self.assertTrue(draw.endswith("zd0000zh48330to000"))
+    self.assertTrue(expel.endswith("ze0000zh48330du00000"))
 
   async def test_a_plain_call_mixes_at_the_cavity_bottom_without_a_warning(self):
     order = await self._record_lld()
@@ -920,11 +920,10 @@ class TestMix(unittest.IsolatedAsyncioTestCase):
     moves = [command for command in order if command.startswith("H0ZA")]
     start = await self._get_start(order, 5.0)
     self.assertIn(start, moves[2])
-    # Offset z moves the limit with it, to 4.5 mm: the following is capped to 0.5 mm.
-    lowest = await self._get_start(order, 4.5)
+    # Offset z moves the limit with it: no following is left.
     draw = [command for command in order if command[2:4] == "PA"][1]
     zd = int(draw.split("zd")[1][:4])
-    self.assertEqual(int(start[2:]) - zd, int(lowest[2:]))
+    self.assertEqual(zd, 0)
 
   async def test_auto_following_without_a_mode_or_a_liquid_height_searches(self):
     well = self.plate.get_item("A1")
@@ -937,31 +936,30 @@ class TestMix(unittest.IsolatedAsyncioTestCase):
         self.plate, Mix(volume=50.0, repetitions=1, flow_rate=100.0, auto_surface_following=True)
       )
     searched = [command[2:4] for command in order].index("RH")
-    # 2 mm under a surface 3 mm up leaves 1.5 mm of following over the limit, at most.
+    # 2 mm under a surface 3 mm up leaves 1 mm of following over the limit, at most.
     start = next(command for command in order[searched:] if command.startswith("H0ZA"))
     draw = next(command for command in order[searched:] if command.startswith("H0PA"))
     za, zd = int(start.split("za")[1][:5]), int(draw.split("zd")[1][:4])
     self.assertGreater(zd, 0)
-    self.assertGreaterEqual(za - zd, c.z_drive_mm_to_increments(bottom - 0.5 + overhang))
+    self.assertGreaterEqual(za - zd, c.z_drive_mm_to_increments(bottom + overhang))
 
-  async def test_a_surface_found_too_low_for_any_immersion_raises_and_the_head_goes_up(self):
+  async def test_a_mix_holds_at_a_given_minimum_height_over_the_surface_found(self):
     well = self.plate.get_item("A1")
     bottom = well.get_location_wrt(self.deck, "c", "c", "cavity_bottom").z
     overhang = await self.head.request_tip_overhang()
     c = self.head.configuration
     order = await self._record_lld(rh=c.z_drive_mm_to_increments(bottom + 0.3 + overhang))
-    with self.assertRaises(ValueError):
-      # A limit given 0.5 mm up is over the surface found 0.3 mm up: no immersion is left.
+    # A limit given 0.5 mm up is over the surface found 0.3 mm up: the strokes stay there.
+    with self.assertLogs("pylabrobot.hamilton.star.driver.features.head96", "WARNING"):
       await self.head.mix(
         self.plate,
         Mix(volume=50.0, repetitions=1, flow_rate=100.0),
         lld_mode=LLDMode.CAPACITIVE,
         minimum_allowed_z_position_during=bottom + 0.5,
       )
-    # The air went in, the search ran, and no stroke followed.
-    self.assertEqual(
-      [command[2:4] for command in order if command[2:4] != "ZA"], ["PA", "ZL", "RH"]
-    )
+    searched = [command[2:4] for command in order].index("RH")
+    start = next(command for command in order[searched:] if command.startswith("H0ZA"))
+    self.assertIn(await self._get_start(order, 0.5), start)
     self.assertEqual(await self.head.request_z_position(), c.z_range[1])
 
   async def test_arguments_without_effect_are_refused_before_moving(self):
@@ -1601,8 +1599,7 @@ class TestHead96AspirateDispense(unittest.IsolatedAsyncioTestCase):
             "lld_search_height": 2018,
             "liquid_surface_no_lld": 1866,
             "pull_out_distance_transport_air": 0,
-            # 0.5 mm under the cavity bottom, its tolerance.
-            "minimum_height": 1862,
+            "minimum_height": 1866,
             "second_section_height": 32,
             "second_section_ratio": 6180,
             "immersion_depth": 0,
@@ -1654,7 +1651,7 @@ class TestHead96AspirateDispense(unittest.IsolatedAsyncioTestCase):
     )
     self.assertEqual(
       (fields["liquid_surface_no_lld"], fields["minimum_height"], fields["dispense_volume"]),
-      (round(centre.z * 10), round((centre.z - 0.5) * 10), 400),
+      (round(centre.z * 10), round(centre.z * 10), 400),
     )
     self.assertEqual(self.trough.tracker.get_used_volume(), 96 * 40.0)
     self.assertEqual(self.tip_volumes(), {0.0})
@@ -1679,7 +1676,7 @@ class TestHead96AspirateDispense(unittest.IsolatedAsyncioTestCase):
     # following the surface down by what 96 draws of 20 uL take from the trough.
     self.assertAlmostEqual(fields["liquid_surface_no_lld"], (bottom + height - 2.0) * 10, delta=1)
     self.assertEqual(fields["minimum_traverse_height_start"], fields["liquid_surface_no_lld"])
-    self.assertEqual(fields["minimum_height"], round((bottom - 0.5) * 10))
+    self.assertEqual(fields["minimum_height"], round(bottom * 10))
     self.assertEqual(fields["immersion_depth"], 0)
     drop = height - self.trough.compute_height_from_volume(100_000.0 - 96 * 20.0)
     self.assertAlmostEqual(fields["surface_following_distance"], drop * 10, delta=1)
@@ -1697,7 +1694,7 @@ class TestHead96AspirateDispense(unittest.IsolatedAsyncioTestCase):
     self.assertIn("are capped at", logs.output[0])
     bottom = self.plate.get_item("A1").get_location_wrt(self.deck, "c", "c", "cavity_bottom").z
     starts = [fields["liquid_surface_no_lld"] for _, fields in self.sent]
-    self.assertEqual(starts, [round((bottom + h) * 10) for h in (3.0, 4.0, -0.5)])
+    self.assertEqual(starts, [round((bottom + h) * 10) for h in (3.0, 4.0, 0.0)])
     self.assertEqual({fields["immersion_depth"] for _, fields in self.sent}, {0})
 
   async def test_a_class_s_immersion_depth_is_the_default_where_there_is_liquid(self):
@@ -1741,6 +1738,45 @@ class TestHead96AspirateDispense(unittest.IsolatedAsyncioTestCase):
     starts = [fields["liquid_surface_no_lld"] / 10 for _, fields in self.sent]
     self.assertEqual([round(call.args[0], 1) for call in moves.call_args_list], starts)
 
+  async def test_a_given_floor_over_the_surface_found_holds_the_tips_there(self):
+    self.trough.tracker.set_volume(100_000.0)
+    bottom = self.trough.get_location_wrt(self.deck, "c", "c", "cavity_bottom").z
+    floor = round(bottom + self.trough.compute_height_from_volume(100_000.0) + 1.0, 1)
+    with self.assertLogs("pylabrobot.hamilton.star.driver.features.head96", "WARNING"):
+      await self.head.aspirate(
+        self.trough,
+        piston_volume=20.0,
+        lld_mode=LLDMode.CAPACITIVE,
+        minimum_allowed_z_position_during=floor,
+      )
+    self.assertEqual(self.sent[0][1]["liquid_surface_no_lld"], round(floor * 10))
+
+  async def test_a_minimum_height_over_an_off_surface_is_refused_before_moving(self):
+    bottom = self.plate.get_item("A1").get_location_wrt(self.deck, "c", "c", "cavity_bottom").z
+    await self.head.aspirate(self.plate, piston_volume=10.0)
+    self.sent.clear()
+    given: Dict[str, Any] = {
+      "liquid_height": 1.0,
+      "minimum_allowed_z_position_during": bottom + 1.5,
+    }
+    refused = "holds the tips over the surface"
+    with self.assertRaisesRegex(ValueError, refused):
+      await self.head.aspirate(self.plate, piston_volume=10.0, **given)
+    with self.assertRaisesRegex(ValueError, refused):
+      await self.head.dispense(self.plate, piston_volume=10.0, **given)
+    with self.assertRaisesRegex(ValueError, refused):
+      await self.head.mix(self.plate, Mix(volume=10.0, repetitions=1, flow_rate=100.0), **given)
+    self.assertEqual(self.sent, [])
+    # A negative immersion depth holds them over the surface on purpose.
+    await self.head.aspirate(
+      self.plate,
+      piston_volume=10.0,
+      liquid_height=1.0,
+      immersion_depth=-1.0,
+      minimum_allowed_z_position_during=bottom + 1.5,
+    )
+    self.assertEqual(self.sent[-1][1]["liquid_surface_no_lld"], round((bottom + 2.0) * 10))
+
   async def test_a_mix_of_an_immersed_head_follows_no_lower_than_the_floor(self):
     bottom = self.plate.get_item("A1").get_location_wrt(self.deck, "c", "c", "cavity_bottom").z
     mix = Mix(volume=100.0, repetitions=1, flow_rate=100.0, auto_surface_following=True)
@@ -1763,13 +1799,13 @@ class TestHead96AspirateDispense(unittest.IsolatedAsyncioTestCase):
     )
     start, end = get_start_and_end()
     self.assertGreater(start, end)
-    self.assertAlmostEqual(end, round((bottom - 0.5) * 10), delta=1)
+    self.assertAlmostEqual(end, round(bottom * 10), delta=1)
     await self.head.dispense(
       self.plate, piston_volume=10.0, lld_mode=LLDMode.CAPACITIVE, post_mix=mix
     )
     start, end = get_start_and_end()
     self.assertGreater(start, end)
-    self.assertAlmostEqual(end, round((bottom - 0.5) * 10), delta=1)
+    self.assertAlmostEqual(end, round(bottom * 10), delta=1)
 
   async def test_a_lower_minimum_height_given_is_room_for_the_immersion(self):
     bottom = self.plate.get_item("A1").get_location_wrt(self.deck, "c", "c", "cavity_bottom").z

@@ -4461,7 +4461,10 @@ class TestAspirateInSimulation(_SimulatedPlateWithWater):
     self.assertIn(f"zl{self._surface_field(self.wells[0], 0.0)}", sent[0])
     self.assertIn("fp0000", sent[0])
     await self.pipettes.aspirate(
-      self.wells[:1], piston_volumes=[10.0], surface_following_distances=[0.3]
+      self.wells[:1],
+      piston_volumes=[10.0],
+      liquid_heights=[3.0],
+      surface_following_distances=[0.3],
     )
     self.assertIn("fp0003", sent[1])
     no_volumes: Dict[str, Any] = {}
@@ -4699,10 +4702,10 @@ class TestAspirateInSimulation(_SimulatedPlateWithWater):
     # The firmware immerses only after a search of its own: every tip is sent its immersion in
     # the start height, no lower than the floor, and 0 as ip. Given depths past it warn.
     self.assertEqual(len(logs.output), 2)
-    # The floor is 0.5 mm under the cavity bottom, its tolerance.
+    # The floor is the cavity bottom.
     a1 = int(self._surface_field(self.wells[0], 150.0)) - 30
     b1, c1 = (
-      round((well.get_location_wrt(self.deck, "c", "c", "cavity_bottom").z - 0.5) * 10)
+      round(well.get_location_wrt(self.deck, "c", "c", "cavity_bottom").z * 10)
       for well in self.wells[1:3]
     )
     self.assertIn(f"zl{a1:04} {b1:04} {c1:04}", sent[-1])
@@ -4800,13 +4803,11 @@ class TestAspirateInSimulation(_SimulatedPlateWithWater):
     self.assertIn(f"lp{round((top + 2.0) * 10):04}", sent[-1])
     floor = f"{int(self._surface_field(self.wells[3], 0.0)) + 2:04}"
     # The OFF channel draws at the cavity bottom, the searched ones 2 mm under the liquid found:
-    # C1's 50 uL stand 1.69 mm, within the 0.5 mm the floor sits under the cavity bottom.
+    # C1's 50 uL stand 1.69 mm, so its tip stops at the cavity bottom too.
     bottom = self._surface_field(self.wells[0], 0.0)
     b1 = int(self._surface_field(self.wells[1], 100.0)) - 20
-    c1 = int(self._surface_field(self.wells[2], 50.0)) - 20
-    # The lowest tip is C1's, under the one that touched.
-    self.assertIn(f"th{c1:04}te2450", sent[-1])
-    self.assertIn(f"zl{bottom} {b1:04} {c1:04} {floor}", sent[-1])
+    self.assertIn(f"th{bottom}te2450", sent[-1])
+    self.assertIn(f"zl{bottom} {b1:04} {bottom} {floor}", sent[-1])
 
   async def test_a_z_touch_starts_above_the_liquid_a_well_holds(self):
     sent = self._record_aspirations("P1ZH")
@@ -4874,6 +4875,41 @@ class TestAspirateInSimulation(_SimulatedPlateWithWater):
     with self.assertRaises(ValueError):
       await self.pipettes.dispense([tube], piston_volumes=[30.0], lld_mode=Pipettes.LLDMode.ZTOUCH)
     self.assertEqual(sent, [])
+
+  async def test_a_given_floor_over_the_surface_found_holds_the_tip_there(self):
+    sent = self._record_aspirations()
+    floor = int(self._surface_field(self.wells[0], 150.0)) + 10
+    with self.assertLogs("pylabrobot.hamilton.star.driver.features.pipettes", "WARNING"):
+      await self.pipettes.aspirate(
+        self.wells[:1],
+        [10.0],
+        lld_mode=Pipettes.LLDMode.CAPACITIVE,
+        minimum_allowed_z_positions_during=[floor / 10],
+      )
+    self.assertIn(f"zl{floor:04}", sent[-1])
+
+  async def test_a_minimum_height_over_an_off_surface_is_refused_before_moving(self):
+    sent = self._record_aspirations("C0DS", "C0ZA")
+    bottom = self.wells[0].get_location_wrt(self.deck, "c", "c", "cavity_bottom").z
+    for command in (self.pipettes.aspirate, self.pipettes.dispense):
+      with self.subTest(command=command.__name__):
+        with self.assertRaisesRegex(ValueError, "holds the tip over the surface"):
+          await command(
+            self.wells[:1],
+            piston_volumes=[10.0],
+            liquid_heights=[1.0],
+            minimum_allowed_z_positions_during=[bottom + 1.5],
+          )
+    self.assertEqual(sent, [])
+    # A negative immersion depth holds it over the surface on purpose.
+    await self.pipettes.aspirate(
+      self.wells[:1],
+      piston_volumes=[10.0],
+      liquid_heights=[1.0],
+      immersion_depths=[-1.0],
+      minimum_allowed_z_positions_during=[bottom + 1.5],
+    )
+    self.assertIn(f"zl{round((bottom + 2.0) * 10):04}", sent[-1])
 
   async def test_a_following_distance_past_the_floor_is_capped_with_a_warning(self):
     sent = self._record_aspirations()
@@ -5136,7 +5172,7 @@ class TestAspirateInSimulation(_SimulatedPlateWithWater):
     self.assertIn("finds the surface itself", str(refused.exception))
     self.assertEqual(sent, [])
 
-  async def test_a_surface_found_below_the_modelled_floor_is_capped_at_the_floor_sent(self):
+  async def test_a_surface_found_below_the_modelled_floor_moves_the_floor_sent(self):
     # The plate sits lower than modelled: the surface is found 0.35 mm below the modelled cavity
     # bottom, within the 1 mm the search runs past it. The simulator answers the search from the
     # tracker itself, so the search is stood in for.
@@ -5152,10 +5188,9 @@ class TestAspirateInSimulation(_SimulatedPlateWithWater):
     self.assertEqual([c[:4] for c in sent], ["C0AS"])
     self.assertEqual(len(logs.output), 2)
     self.assertIn("0.35 mm below its modelled cavity bottom", logs.output[0])
-    # The floor stays 0.5 mm under the modelled cavity bottom: 0.15 mm under the surface, the
-    # default 2 mm capped there, with a warning.
-    self.assertIn("immersion depth 2.00 -> 0.15 mm", logs.output[1])
-    floor = f"{round((bottom - 0.5) * 10):04}"
+    # That floor leaves no room to go under the surface, which is warned about as well.
+    self.assertIn("immersion depth 2.00 -> 0.00 mm", logs.output[1])
+    floor = f"{round(round(bottom - 0.35, 2) * 10):04}"
     self.assertIn(f"zl{floor}", sent[0])
     self.assertIn(f"zx{floor}", sent[0])
     self.assertEqual(self.wells[2].tracker.get_used_volume(), 40.0)
@@ -5559,17 +5594,14 @@ class TestDispenseInSimulation(_SimulatedPlateWithWater):
   async def test_off_starts_under_the_liquid_height_its_default_capped_at_the_floor(self):
     await self.pipettes.aspirate(self.wells[:2], piston_volumes=[20.0, 20.0])
     sent = self._record()
-    # A liquid height is the surface: 2 mm under it, or at the floor 0.5 mm under the cavity
-    # bottom, with a warning.
+    # A liquid height is the surface: 2 mm under it, or at the cavity bottom, with a warning.
     with self.assertLogs("pylabrobot.hamilton.star.driver.features.pipettes", "WARNING") as logs:
       await self.pipettes.dispense(
         self.wells[2:4], piston_volumes=[5.0, 5.0], liquid_heights=[5.0, 1.0]
       )
     self.assertEqual(len(logs.output), 1)
-    self.assertIn("immersion depth 2.00 -> 1.50 mm", logs.output[0])
-    self.assertIn(
-      f"zl{self._field(self.wells[2], 3.0)} {self._field(self.wells[3], -0.5)}", sent[0]
-    )
+    self.assertIn("immersion depth 2.00 -> 1.00 mm", logs.output[0])
+    self.assertIn(f"zl{self._field(self.wells[2], 3.0)} {self._field(self.wells[3], 0.0)}", sent[0])
     self.assertIn("ip0000 0000", sent[0])
     # One given is honoured, in the start height.
     await self.pipettes.dispense(

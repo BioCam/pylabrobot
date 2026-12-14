@@ -2,7 +2,6 @@
 
 import asyncio
 import logging
-import math
 import warnings
 from dataclasses import dataclass, field, replace
 from typing import (
@@ -53,8 +52,6 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# How far under the cavity bottom a tip may reach at most by default, in mm: the bottom's tolerance.
-_CAVITY_BOTTOM_TOLERANCE = 0.5
 
 StopDiscType = Literal["core_i", "core_ii"]
 InstrumentType = Literal["legacy", "FM-STAR"]
@@ -1837,6 +1834,7 @@ class Head96(Head):
     limit: float,
     immersion_depth: Optional[float],
     surfaced: bool,
+    searched: bool,
     following: float = 0.0,
   ) -> Tuple[float, float]:
     """Where the tips start, `immersion_depth` under the surface, and how far they follow it down,
@@ -1853,22 +1851,24 @@ class Head96(Head):
       immersion_depth: in mm. When None, `default_immersion_depth` where the surface is known,
         else 0.0.
       surfaced: whether there is liquid under the surface: found, or an OFF liquid height over 0.
+      searched: whether a search found the surface.
       following: how far the tips are to follow the surface down, in mm.
 
     Returns:
       The start height in mm on the deck, and the following in mm.
 
     Raises:
-      ValueError: The limit leaves no immersion under the surface; one of 0 asked is honoured.
+      ValueError: The limit holds the tips over a surface no search found, unless a negative
+        immersion depth does.
     """
     if immersion_depth is None:
       immersion_depth = self.default_immersion_depth if surfaced else 0.0
     wanted = round(surface - immersion_depth, 2)
     start = max(wanted, limit)
-    if start > wanted and start >= surface:
+    if not searched and limit > max(wanted, surface):
       raise ValueError(
-        f"the surface in {container.name} at {surface:.2f} mm leaves no immersion over the "
-        f"{limit:.2f} mm the tips stay at or above"
+        f"the minimum height of {limit:.2f} mm holds the tips over the surface in "
+        f"{container.name} at {surface:.2f} mm"
       )
     capped = min(following, int((start - limit) * 10 + 1e-9) / 10)
     if start > wanted or capped < following - 1e-9:
@@ -2346,8 +2346,8 @@ class Head96(Head):
         None; else 0.0.
         One past the limit is capped there, with a warning.
       minimum_allowed_z_position_during: how low the tips may go, in mm on the deck. The cavity
-        bottom less 0.5 mm, its tolerance, plus the offset's z under OFF, when None. A start or
-        following under it is capped, with a warning; no immersion left over it is refused.
+        bottom, plus the offset's z under OFF, when None. A start or following under it is capped,
+        with a warning; one over the surface is refused under OFF.
       pre_wetting_volume: drawn and returned first, in uL. The class's, else 0.0, when None.
       pre_mix: mixed before the draw; None for no mixing. Its auto surface following needs a
         surface, as the call's.
@@ -2518,10 +2518,10 @@ class Head96(Head):
     ]
     tracking = does_volume_tracking()
     surface = round(a1.z + (liquid_height or 0.0), 2)
-    # The lowest the tips may go: the cavity bottom's tolerance under it, `offset` z included
-    # under OFF; under CAPACITIVE the surface is found, and `offset` z moves nothing.
+    # The lowest the tips may go: the cavity bottom, `offset` z included under OFF; under
+    # CAPACITIVE the surface is found, and `offset` z moves nothing.
     limit = (
-      math.ceil(((bottom if searched else a1.z) - _CAVITY_BOTTOM_TOLERANCE) * 100 - 1e-6) / 100
+      round(bottom if searched else a1.z, 2)
       if minimum_allowed_z_position_during is None
       else minimum_allowed_z_position_during
     )
@@ -2555,6 +2555,7 @@ class Head96(Head):
         limit,
         immersion_depth,
         searched or bool(liquid_height),
+        searched,
         surface_following_distance,
       )
       if searched:
@@ -2990,8 +2991,8 @@ class Head96(Head):
         None; else 0.0.
         One past the limit is capped there, with a warning.
       minimum_allowed_z_position_during: how low the tips may go, in mm on the deck. The cavity
-        bottom less 0.5 mm, its tolerance, plus the offset's z under OFF, when None. A start or
-        following under it is capped, with a warning; no immersion left over it is refused.
+        bottom, plus the offset's z under OFF, when None. A start or following under it is capped,
+        with a warning; one over the surface is refused under OFF.
       transport_air_volume: air pushed out before the liquid, in uL. The class's, else 0.0, when
         None.
       cut_off_speed: the flow the dispense ends at, in uL/s. The class's, else 5.0, when None.
@@ -3232,10 +3233,10 @@ class Head96(Head):
     pairs = [(t.tracker, container.tracker) for t, container in zip(tipped, givers)]
     tracking = does_volume_tracking()
     surface = round(a1.z + (liquid_height or 0.0), 2)
-    # The lowest the tips may go: the cavity bottom's tolerance under it, `offset` z included
-    # under OFF; under CAPACITIVE the surface is found, and `offset` z moves nothing.
+    # The lowest the tips may go: the cavity bottom, `offset` z included under OFF; under
+    # CAPACITIVE the surface is found, and `offset` z moves nothing.
     limit = (
-      math.ceil(((bottom if searched else a1.z) - _CAVITY_BOTTOM_TOLERANCE) * 100 - 1e-6) / 100
+      round(bottom if searched else a1.z, 2)
       if minimum_allowed_z_position_during is None
       else minimum_allowed_z_position_during
     )
@@ -3257,7 +3258,7 @@ class Head96(Head):
           check_room(RuntimeError)
       # A dispense follows the surface up: no following toward the limit.
       immersed, _ = self._get_immersed_start(
-        anchor, surface, limit, immersion_depth, searched or bool(liquid_height)
+        anchor, surface, limit, immersion_depth, searched or bool(liquid_height), searched
       )
       if searched:
         # The firmware immerses only after a search of its own: the head goes in here, at the
@@ -3364,8 +3365,7 @@ class Head96(Head):
     by `mix.surface_following_distance`, or by what one draw lowers the surface under
     `mix.auto_surface_following`, and each expel follows it back up, so the tips do not drift. No
     stroke goes lower than `minimum_allowed_z_position_during`: the following is capped first,
-    then the immersion depth, with a warning; a mix left with no immersion is refused, never run
-    in air.
+    then the immersion depth, with a warning.
 
     Args:
       resource: a plate (well A1, or its one well), a container, or wells (the first).
@@ -3381,7 +3381,7 @@ class Head96(Head):
         `default_immersion_depth`, 2 mm, when None, under the surface found or an OFF
         `liquid_height` over 0; 0.0 under OFF without one.
       minimum_allowed_z_position_during: how low the tips may go, in mm on the deck. The cavity
-        bottom less 0.5 mm, its tolerance, plus the offset's z under OFF, when None.
+        bottom, plus the offset's z under OFF, when None. One over the surface is refused under OFF.
       minimum_traverse_height_start: tip bottom raised to before the move, in mm. Safe Z when None.
       lld_mode: OFF, or CAPACITIVE to find the surface first; the head has no other. OFF when
         None; CAPACITIVE under `mix.auto_surface_following` without a `liquid_height`.
@@ -3402,8 +3402,7 @@ class Head96(Head):
     Raises:
       ValueError: An argument out of range, a deprecated name given beside its new one, a liquid
         height under CAPACITIVE, a search speed under OFF, auto surface following under OFF without
-        a liquid height over 0, or a surface too low to leave any immersion over the Z limit (under
-        CAPACITIVE after the head went up).
+        a liquid height over 0, or a minimum height over the surface under OFF.
       RuntimeError: If the head carries no tips, the iSWAP is not parked, the driver was given no
         deck, a CAPACITIVE search found no liquid, or the container has no height-volume functions
         under auto surface following.
@@ -3468,13 +3467,12 @@ class Head96(Head):
       raise RuntimeError(
         f"{anchor.name} has no height-volume functions, so a surface cannot become a volume"
       )
-    # The Z limit in hundredths, rounded up, so no rounding takes a stroke under it.
     # The cavity bottom, `offset` z included under OFF; under CAPACITIVE the surface is found, and
     # `offset` z moves nothing.
     shifted = bottom if searched else a1.z
-    # The lowest the tips may go: the cavity bottom's tolerance under it.
+    # The lowest the tips may go.
     lowest = (
-      math.ceil((shifted - _CAVITY_BOTTOM_TOLERANCE) * 100 - 1e-6) / 100
+      round(shifted, 2)
       if minimum_allowed_z_position_during is None
       else minimum_allowed_z_position_during
     )
@@ -3488,14 +3486,20 @@ class Head96(Head):
       """Where the strokes start under a surface in deck mm, and how far each follows it.
 
       Raises:
-        ValueError: The surface leaves no immersion over the Z limit.
+        ValueError: Under OFF, the Z limit is over the surface.
       """
       if auto:
         asked = max(-self._get_surface_change(anchor, max(surface - bottom, 0.0), -per_draw), 0.0)
       else:
         asked = distance
       return self._get_immersed_start(
-        anchor, round(surface + shifted - bottom, 2), lowest, immersion_depth, True, asked
+        anchor,
+        round(surface + shifted - bottom, 2),
+        lowest,
+        immersion_depth,
+        True,
+        searched,
+        asked,
       )
 
     # Under OFF the surface is known: a refusal comes before anything moves.

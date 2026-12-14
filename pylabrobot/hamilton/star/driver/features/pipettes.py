@@ -87,8 +87,6 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# How far under the cavity bottom a tip may reach at most by default, in mm: the bottom's tolerance.
-_CAVITY_BOTTOM_TOLERANCE = 0.5
 
 ANY_COLUMN = 1e6
 """An X tolerance wider than any deck: X alone never splits a tip command into batches, so spots
@@ -5910,8 +5908,7 @@ class Pipettes:
       deck: what the containers are placed on.
       containers: per job.
       resource_offsets: per job, its z added to every height under OFF; None for none.
-      given_floors: per job, the floor the caller wants sent; None for the cavity bottoms less
-        their tolerance.
+      given_floors: per job, the floor the caller wants sent; None for the cavity bottoms.
       liquid_heights: per job, where an OFF command goes above the cavity bottom; None for the
         bottom.
       lld_modes: per job.
@@ -5923,7 +5920,7 @@ class Pipettes:
 
     Raises:
       ValueError: A height given for a job whose LLD mode finds the surface, a height under 0 or
-        over its container's depth, or an OFF surface that leaves no immersion over the floor sent.
+        over its container's depth, or a floor given over an OFF surface.
       RuntimeError: A searched container without height-volume functions.
     """
     n = len(containers)
@@ -5939,13 +5936,9 @@ class Pipettes:
       round(c.get_location_wrt(deck, "c", "c", "cavity_bottom").z + z, 2)
       for c, z in zip(containers, dz)
     ]
-    # The floor sent is the caller's when given, else the cavity bottom's tolerance under it; the
-    # heights are still measured from the cavity bottom, since the liquid stands on that.
-    sent_floors = (
-      list(given_floors)
-      if given_floors is not None
-      else [round(floor - _CAVITY_BOTTOM_TOLERANCE, 2) for floor in floors]
-    )
+    # The floor sent is the caller's when given; the heights are still measured from the cavity
+    # bottom, since the liquid stands on that.
+    sent_floors = list(given_floors) if given_floors is not None else list(floors)
     tops = [c.get_location_wrt(deck, "c", "c", "t").z + z for c, z in zip(containers, dz)]
     searches = [
       round(
@@ -5980,8 +5973,8 @@ class Pipettes:
         f"liquid_heights must be between 0 and each container's depth, in mm: {outside}"
       )
     surfaces = [round(floors[job] + (liquid_heights[job] or 0.0), 2) for job in range(n)]
-    # Under OFF the surface is known: no immersion left over the floor is refused before anything
-    # moves; one of 0 asked is honoured.
+    # Under OFF the surface is known: a floor that holds the tip over it is refused before anything
+    # moves, unless a negative immersion depth does.
     for job in range(n):
       if lld_modes[job] != self.LLDMode.OFF:
         continue
@@ -5989,10 +5982,10 @@ class Pipettes:
       if given is None:
         given = self.default_immersion_depth if liquid_heights[job] else 0.0
       wanted = round(surfaces[job] - given, 2)
-      if sent_floors[job] > wanted and sent_floors[job] >= surfaces[job]:
+      if sent_floors[job] > max(wanted, surfaces[job]):
         raise ValueError(
-          f"the surface in {containers[job].name} at {surfaces[job]:.2f} mm leaves no immersion "
-          f"over the {sent_floors[job]:.2f} mm floor"
+          f"the minimum height of {sent_floors[job]:.2f} mm holds the tip over the surface in "
+          f"{containers[job].name} at {surfaces[job]:.2f} mm"
         )
     # What a search finds becomes a volume by the container's own functions: refused here, before
     # anything moves, not at the batch that would need them.
@@ -6043,9 +6036,6 @@ class Pipettes:
     Returns:
       Per job of the batch, the start height in mm on the deck, the immersion depth sent, and the
       following in mm.
-
-    Raises:
-      ValueError: The floor sent leaves no immersion under a surface; one of 0 asked is honoured.
     """
     starts: List[float] = []
     capped: List[float] = []
@@ -6067,11 +6057,6 @@ class Pipettes:
       floor = sent_floors[job]
       wanted = round(surfaces[job] - depth, 2)
       start = max(wanted, floor)
-      if start > wanted and start >= surfaces[job]:
-        raise ValueError(
-          f"the surface in {containers[job].name} at {surfaces[job]:.2f} mm leaves no immersion "
-          f"over the {floor:.2f} mm floor"
-        )
       following = min(asked, int((start - floor) * 10 + 1e-9) / 10)
       if start > wanted or following < asked - 1e-9:
         logger.warning(
@@ -6202,6 +6187,8 @@ class Pipettes:
     search_speeds: Sequence[float],
     approach_speed: float,
     surfaces: List[float],
+    sent_floors: List[float],
+    given_floors: Optional[Sequence[float]],
     tracking: bool,
   ) -> None:
     """Search for the liquid under the batch's searched jobs, and put what is found into the model.
@@ -6217,6 +6204,9 @@ class Pipettes:
       search_speeds: per job, in mm/s.
       approach_speed: down to the starts, in mm/s.
       surfaces: per job, on the deck in mm; written with the surface found.
+      sent_floors: per job, on the deck in mm; written with a surface found below the modelled
+        cavity bottom, unless the caller gave a floor.
+      given_floors: the floors the caller gave, per job; None when none.
       tracking: whether volumes are tracked; the container's tracker then takes the measured
         volume, warning when 20 % off.
 
@@ -6247,12 +6237,17 @@ class Pipettes:
       surfaces[job] = height
       above_bottom = round(height - z_cavity_bottom[job], 2)
       if above_bottom < 0:
-        # The plate sits lower than the model: the floor sent stays, and caps the tip over it.
+        # The plate sits lower than the model: the floor sent follows the surface found, or it
+        # would hold the tip above it.
+        if given_floors is None:
+          sent_floors[job] = height
         logger.warning(
-          "channel %d found the liquid of %s %.2f mm below its modelled cavity bottom",
+          "channel %d found the liquid of %s %.2f mm below its modelled cavity bottom; the floor "
+          "sent is %s",
           channel,
           containers[job].name,
           -above_bottom,
+          "the surface found" if given_floors is None else "the one given",
         )
         continue
       try:
@@ -7110,10 +7105,10 @@ class Pipettes:
         `default_immersion_depth`, when None; else 0.0. One past the floor is capped there, with a warning; under ZTOUCH it is
         ignored, with a warning.
       minimum_allowed_z_positions_during: how low each tip bottom may go, in mm on the deck. The
-        cavity bottom less 0.5 mm, its tolerance, plus the offset's z under OFF, when None. A
-        start or following under it is capped, with a warning; no immersion left over it is
-        refused. Further below the cavity bottom is allowed: the tip then presses onto the well's
-        floor and draws with suction, as a harvest wants.
+        cavity bottom, plus the offset's z under OFF, when None. A start or following under it is
+        capped, with a warning; one over the surface is refused under OFF. Below the cavity bottom
+        is allowed: the tip then presses onto the well's floor and draws with suction, as a harvest
+        wants.
       pre_wetting_volumes: drawn and returned first, in uL. The class's over-aspirate volume, else
         0.0, when None.
       pre_mixes: a `Mix` per container, mixed before the draw, None for no mixing. Its auto
@@ -7462,6 +7457,8 @@ class Pipettes:
         search_speeds=search_speeds,
         approach_speed=approach_speed,
         surfaces=surfaces,
+        sent_floors=sent_floors,
+        given_floors=given_floors,
         tracking=tracking,
       )
 
@@ -8040,8 +8037,8 @@ class Pipettes:
         `default_immersion_depth`, when None; else 0.0. One past the floor is capped there, with a warning; under ZTOUCH it is
         ignored, with a warning.
       minimum_allowed_z_positions_during: how low each tip bottom may go, in mm on the deck. The
-        cavity bottom less 0.5 mm, its tolerance, plus the offset's z under OFF, when None. A
-        start under it is capped, with a warning; no immersion left over it is refused.
+        cavity bottom, plus the offset's z under OFF, when None. A start under it is capped, with a
+        warning; one over the surface is refused under OFF.
       transport_air_volumes: air drawn after each dispense, in uL, pushed out ahead of the next.
         The class's, else 0.0, when None.
       cut_off_speeds: the flow each dispense ends at, in uL/s. The class's, else 5.0, when None.
@@ -8443,6 +8440,8 @@ class Pipettes:
         search_speeds=search_speeds,
         approach_speed=approach_speed,
         surfaces=surfaces,
+        sent_floors=sent_floors,
+        given_floors=given_floors,
         tracking=tracking,
       )
       # The search may have found more liquid than the model had: the room is checked again.
