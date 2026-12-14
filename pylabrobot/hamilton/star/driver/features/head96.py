@@ -2308,13 +2308,13 @@ class Head96(Head):
   ) -> None:
     """Draw liquid with the whole head, in one `C0 EA`.
 
-    Placed as `mix`. The firmware never searches: OFF draws at `liquid_height` above the cavity
-    bottom, the cavity bottom when None; CAPACITIVE draws the blow-out air at the traverse height,
-    finds the surface by cLLD, sets the tracker to the volume found, draws under the surface and
-    follows it down, and refuses a container without liquid. The floor is the cavity bottom unless
-    given. Over a plate of 96 wells each well is booked to the channel over it; a single container
-    gives to all 96.
-    Booked before the command, committed on success; the head goes to safe Z on a failure.
+    Placed as `mix`. The firmware never searches: OFF draws under a surface at `liquid_height` above
+    the cavity bottom, at the cavity bottom when None; CAPACITIVE draws the blow-out air at the
+    traverse height, finds the surface by cLLD, sets the tracker to the volume found, draws under
+    the surface and follows it down, and refuses a container without liquid. The floor is the
+    cavity bottom unless given. Over a plate of 96 wells each well is booked to the channel over it;
+    a single container gives to all 96. Booked before the command, committed on success; the head
+    goes to safe Z on a failure.
 
     Args:
       resource: a plate of 96 wells or of one, its 96 wells, or a container.

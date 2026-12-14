@@ -6645,7 +6645,7 @@ class Pipettes:
         return [default] * n
       if len(given) != n:
         raise ValueError(f"{name} must have one entry per channel, {n}, has {len(given)}")
-      return list(given)
+      return [default if value is None else value for value in given]
 
     def tenths(value: float) -> int:
       return round(value * 10)
