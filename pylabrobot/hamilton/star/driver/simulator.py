@@ -877,10 +877,12 @@ class _SimulatedHead(_Simulated, Head):
       if command == c.tip_presence_command:
         carries = any(shaft.has_tip() for shaft in self.resource.get_all_items())
         return {command.lower(): int(carries)}, f"whether the {self._label} is modelled with tips"
-      # Channel A1, at the bottom of whatever it carries, as the master reports it.
-      shaft = self.resource.get_item(HEAD_REFERENCE_SHAFT)
-      a1 = shaft.get_location_wrt(deck)
-      bottom = shaft.tip_bottom()
+      # Channel A1, at the bottom of the head's tips, as the master reports it: one tip type per
+      # head, so any channel carrying one gives the bottom, A1 tipless or not.
+      a1 = self.resource.get_item(HEAD_REFERENCE_SHAFT).get_location_wrt(deck)
+      bottom = next(
+        (shaft.tip_bottom() for shaft in self.resource.get_all_items() if shaft.has_tip()), None
+      )
       z = a1.z + (bottom.z if bottom is not None else 0.0)
       return (
         {
@@ -1124,10 +1126,15 @@ class SimulatedHead96(_SimulatedHead, Head96):
     return None, f"the 96-head's piston at {self.device.head96_dispensing_drive_uL} uL"
 
   def _get_tip_overhang(self) -> float:
-    """How far the tip on channel A1 hangs below the stop disc, in mm; 0.0 with none on."""
+    """How far the head's tips hang below the stop disc, in mm; 0.0 with none on.
+
+    One tip type per head, so any channel carrying one gives it, channel A1 tipless or not.
+    """
     if self.resource is None:
       return 0.0
-    bottom = self.resource.get_item(HEAD_REFERENCE_SHAFT).tip_bottom()
+    bottom = next(
+      (shaft.tip_bottom() for shaft in self.resource.get_all_items() if shaft.has_tip()), None
+    )
     return 0.0 if bottom is None else -bottom.z
 
   def _record_master_move(self, overhang: float, **kwargs: Any) -> None:

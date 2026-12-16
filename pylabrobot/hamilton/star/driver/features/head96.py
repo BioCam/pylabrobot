@@ -33,7 +33,12 @@ from pylabrobot.hamilton.star.driver.errors import STARFirmwareError
 from pylabrobot.hamilton.star.driver.features.head import Head, HeadConfiguration
 from pylabrobot.hamilton.star.driver.lld_mode import LLDMode
 from pylabrobot.hamilton.star.liquid_classes.mapping import get_star_liquid_class
-from pylabrobot.lib.liquid_handling.head_alignment import get_a1_coordinate, plan_drop, plan_pick_up
+from pylabrobot.lib.liquid_handling.head_alignment import (
+  get_a1_coordinate,
+  get_items_under_channels,
+  plan_drop,
+  plan_pick_up,
+)
 from pylabrobot.lib.liquid_handling.mix import Mix
 from pylabrobot.resources.container import Container
 from pylabrobot.resources.coordinate import Coordinate
@@ -536,30 +541,99 @@ class Head96(Head):
       location.z,
     )
 
+  def _get_containers_under_channels(
+    self, resource: Union[Plate, Container, List[Well]], channel: str = "A1", well: str = "A1"
+  ) -> Optional[List[Optional[Container]]]:
+    """The container under each channel, in channel order; None where one takes all 96.
+
+    With `channel` over `well` of a plate, a channel past the plate's edge stands over None; a
+    channel carrying a tip never does.
+
+    Raises:
+      ValueError: A plate of neither 1 nor 96 wells, a list not of 96 wells, one well of a plate
+        of many; with `channel` over `well`, an unknown or tipless `channel`, or a channel
+        carrying a tip past the plate's edge.
+      RuntimeError: If `channel` and `well` are given to a head that is not modelled.
+    """
+    if isinstance(resource, Plate):
+      if resource.num_items == 1:
+        return None
+      if resource.num_items != 96:
+        raise ValueError(f"{resource.name} has {resource.num_items} wells; the head works 96 or 1")
+      if (channel, well) == ("A1", "A1"):
+        return list(resource.get_all_items())
+      head = self.resource
+      if head is None:
+        raise RuntimeError("the head is not modelled, so its channels cannot be placed over wells")
+      shafts = head.get_all_items()
+      named = {head.get_child_identifier(shaft): shaft for shaft in shafts}
+      if channel not in named:
+        raise ValueError(f"{channel!r} is no head channel: give one of A1 to H12")
+      if not named[channel].has_tip():
+        raise ValueError(
+          f"head channel {channel} carries no tip: give a channel that carries one as `channel`, "
+          "and the well it goes over as `well`"
+        )
+      under = get_items_under_channels(head=head, grid=resource, channel=channel, item=well)
+      # channel order runs down each column, then right
+      containers: List[Optional[Container]] = [
+        under[row][column] for column in range(head.num_items_x) for row in range(head.num_items_y)
+      ]
+      beside = [
+        head.get_child_identifier(shaft)
+        for shaft, container in zip(shafts, containers)
+        if container is None and shaft.has_tip()
+      ]
+      if beside:
+        raise ValueError(f"channels {beside} carry tips and would stand beside {resource.name}")
+      return containers
+    if isinstance(resource, list):
+      if len(resource) != 96:
+        raise ValueError(f"the head works 96 wells at once, not {len(resource)}")
+      return list(resource)
+    plate = resource.parent if isinstance(resource, Well) else None
+    if isinstance(plate, Plate) and plate.num_items > 1:
+      raise ValueError(f"{resource.name} is one well of {plate.name}; give the plate or its wells")
+    return None
+
   def _get_target(
-    self, resource: Union[Plate, Container, List[Well]], offset: Optional[Coordinate]
+    self,
+    resource: Union[Plate, Container, List[Well]],
+    offset: Optional[Coordinate],
+    channel: str = "A1",
+    well: str = "A1",
   ) -> Tuple[Container, Coordinate, float, float]:
     """The container a head operation works in, where head channel A1 goes, its floor and its top.
 
-    Over a plate of many wells A1 goes over well A1; over a single container, or a plate of one
-    well, the channel array is centred over it.
+    Over a plate of many wells `channel` goes over `well`, A1 over A1 by default; over a single
+    container, or a plate of one well, the channel array is centred over it.
 
     Args:
-      resource: a plate (well A1, or its one well), a container, or wells (the first).
+      resource: a plate (`well`, or its one well), a container, or wells (the first).
       offset: added to where head channel A1 goes, in mm.
+      channel: the head channel placed over `well`, A1 to H12. A plate of 96 wells only.
+      well: the well `channel` is placed over, A1 to H12. A plate of 96 wells only.
 
     Returns:
       The container; A1's position at its cavity bottom plus `offset`; its cavity bottom and top
       Z, in deck mm.
 
     Raises:
-      RuntimeError: If the driver was given no deck.
+      ValueError: If `channel` or `well` is given over anything but a plate of 96 wells, or as
+        `_get_containers_under_channels`.
+      RuntimeError: If the driver was given no deck, or as `_get_containers_under_channels`.
     """
     deck = self._driver.deck
     if deck is None:
       raise RuntimeError("containers are placed from the deck; this driver was given none")
+    anchored = (channel, well) != ("A1", "A1")
+    if anchored and not (isinstance(resource, Plate) and resource.num_items == 96):
+      raise ValueError("channel and well place the head over a plate of 96 wells only")
+    if anchored:
+      self._get_containers_under_channels(resource=resource, channel=channel, well=well)
+    head = self.resource
     if isinstance(resource, Plate):
-      anchor: Container = resource.get_item(0)
+      anchor: Container = resource.get_item(well if anchored else 0)
       centred = resource.num_items == 1
     elif isinstance(resource, list):
       anchor, centred = resource[0], False
@@ -572,6 +646,9 @@ class Head96(Head):
     if centred:
       centre = self._position_centred_in(anchor)
       a1 = Coordinate(centre.x, centre.y, a1.z)
+    elif anchored and head is not None and isinstance(resource, Plate):
+      corner = get_a1_coordinate(head=head, grid=resource, deck=deck, channel=channel, item=well)
+      a1 = Coordinate(corner.x, corner.y, a1.z)
     a1 += offset or Coordinate.zero()
     top = anchor.get_location_wrt(deck, x="c", y="c", z="t").z
     return anchor, a1, bottom, top
@@ -1289,6 +1366,8 @@ class Head96(Head):
     *,
     minimum_traverse_height_start: Optional[float] = None,
     minimum_traverse_height_end: Optional[float] = None,
+    channel: str = "A1",
+    well: str = "A1",
   ) -> float:
     """Find the liquid surface in a container with the whole head, and say how high it stands.
 
@@ -1297,25 +1376,30 @@ class Head96(Head):
     the end unless told where to stay.
 
     Args:
-      resource: a plate (well A1, or its one well), a container, or wells (the first).
+      resource: a plate (`well`, or its one well), a container, or wells (the first).
       offset: added to where head channel A1 goes, in mm; its z is not used.
       lld_sensor: which cLLD sensors trigger.
       search_speed: in mm/s. `default_lld_search_speed` when None.
       n_replicates: how many searches; the heights are averaged.
       minimum_traverse_height_start: tip bottom raised to before the move, in mm. Safe Z when None.
       minimum_traverse_height_end: where the tips are left, in mm. Safe Z when None.
+      channel: the head channel placed over `well`, A1 to H12. A plate of 96 wells only.
+      well: the well `channel` is placed over, A1 to H12. A plate of 96 wells only.
 
     Returns:
       How high the liquid stands above the cavity bottom, in mm; 0.0 where none was met.
 
     Raises:
-      ValueError: If an argument is out of range.
+      ValueError: If an argument is out of range, or `channel` over `well` is refused: an unknown
+        or tipless channel, a tipped channel beside the plate, or not a plate of 96 wells.
       RuntimeError: If the head carries no tips, the iSWAP is not parked, the driver was given no
         deck, or liquid was found in some rounds and not in others.
     """
     if n_replicates < 1:
       raise ValueError(f"n_replicates must be at least 1, is {n_replicates}")
-    anchor, a1, bottom, top = self._get_target(resource, offset)
+    anchor, a1, bottom, top = self._get_target(
+      resource=resource, offset=offset, channel=channel, well=well
+    )
     if not await self.request_tip_presence():
       raise RuntimeError("the head reports no tips; pick up tips first")
     await self.move_to_xy_position(
@@ -1353,10 +1437,12 @@ class Head96(Head):
     *,
     minimum_traverse_height_start: Optional[float] = None,
     minimum_traverse_height_end: Optional[float] = None,
+    channel: str = "A1",
+    well: str = "A1",
   ) -> float:
     """Find the liquid as `probe_liquid_height` does, and say how much there is.
 
-    The container has to know its height-volume functions; over a plate it is well A1's volume.
+    The container has to know its height-volume functions; over a plate it is `well`'s volume.
 
     Args:
       As `probe_liquid_height`.
@@ -1368,7 +1454,7 @@ class Head96(Head):
       ValueError: If the container has no height-to-volume function, or as `probe_liquid_height`.
       RuntimeError: As `probe_liquid_height`.
     """
-    anchor = self._get_target(resource, offset)[0]
+    anchor = self._get_target(resource=resource, offset=offset, channel=channel, well=well)[0]
     if not anchor.supports_compute_height_volume_functions():
       raise ValueError(f"no height-to-volume function for {anchor.name}")
     height = await self.probe_liquid_height(
@@ -1379,6 +1465,8 @@ class Head96(Head):
       n_replicates,
       minimum_traverse_height_start=minimum_traverse_height_start,
       minimum_traverse_height_end=minimum_traverse_height_end,
+      channel=channel,
+      well=well,
     )
     return anchor.compute_volume_from_height(height)
 
@@ -1590,30 +1678,6 @@ class Head96(Head):
     """
     bits = "".join("1" if involved else "0" for involved in reversed(channel_pattern))
     return f"{int(bits, 2):024X}"
-
-  def _get_containers_under_channels(
-    self, resource: Union[Plate, Container, List[Well]]
-  ) -> Optional[List[Container]]:
-    """The container under each channel, in channel order; None where one takes all 96.
-
-    Raises:
-      ValueError: A plate of neither 1 nor 96 wells, a list not of 96 wells, or one well of a
-        plate of many.
-    """
-    if isinstance(resource, Plate):
-      if resource.num_items == 1:
-        return None
-      if resource.num_items != 96:
-        raise ValueError(f"{resource.name} has {resource.num_items} wells; the head works 96 or 1")
-      return [well for well in resource.get_all_items()]
-    if isinstance(resource, list):
-      if len(resource) != 96:
-        raise ValueError(f"the head works 96 wells at once, not {len(resource)}")
-      return [well for well in resource]
-    plate = resource.parent if isinstance(resource, Well) else None
-    if isinstance(plate, Plate) and plate.num_items > 1:
-      raise ValueError(f"{resource.name} is one well of {plate.name}; give the plate or its wells")
-    return None
 
   def _get_mounted_tips(self) -> List[Optional[HamiltonTip]]:
     """The tip on each channel as the model has it, None where there is none.
@@ -1900,15 +1964,35 @@ class Head96(Head):
     )
 
   def _update_volume_from_surface(
-    self, container: Container, surface: float, bottom: float
+    self,
+    anchor: Container,
+    containers: Optional[List[Optional[Container]]],
+    lld_sensor: Literal["A1 or B2", "G11 or H12", "any", "all"],
+    surface: float,
+    bottom: float,
   ) -> None:
-    """Set a container's tracker to the volume a found surface stands for, warning when 20 % off.
+    """Set the tracker of the container the surface was found in to the volume it stands for,
+    warning when 20 % off.
 
     Args:
-      container: where the surface was found.
+      anchor: the container the head was placed by; the one where a container takes all 96.
+      containers: the container under each channel, as `_get_containers_under_channels`.
+      lld_sensor: the sensors searched; under the first of A1, B2, G11, H12 among them carrying a
+        tip is the container the surface was found in.
       surface: the surface found, in deck mm.
       bottom: the container's cavity bottom, in deck mm.
     """
+    container = anchor
+    if containers is not None and self.resource is not None:
+      shafts = self.resource.get_all_items()
+      sensing = {"A1 or B2": ("A1", "B2"), "G11 or H12": ("G11", "H12")}.get(
+        lld_sensor, ("A1", "B2", "G11", "H12")
+      )
+      for name in sensing:
+        index = shafts.index(self.resource.get_item(name))
+        if shafts[index].has_tip() and containers[index] is not None:
+          container = cast(Container, containers[index])
+          break
     try:
       measured = container.compute_volume_from_height(max(round(surface - bottom, 2), 0.0))
     except ValueError:
@@ -2305,6 +2389,8 @@ class Head96(Head):
     limit_curve_index: Optional[int] = None,
     minimum_traverse_height_start: Optional[float] = None,
     minimum_traverse_height_end: Optional[float] = None,
+    channel: str = "A1",
+    well: str = "A1",
   ) -> None:
     """Draw liquid with the whole head, in one `C0 EA`.
 
@@ -2369,12 +2455,15 @@ class Head96(Head):
         `configuration.traversal_z_position` when None; safe Z under CAPACITIVE.
       minimum_traverse_height_end: where the tips are left, in mm.
         `configuration.traversal_z_position` when None.
+      channel: the head channel placed over `well`, A1 to H12. A plate of 96 wells only.
+      well: the well `channel` is placed over, A1 to H12. A plate of 96 wells only.
 
     Raises:
-      ValueError: An argument out of range, both or neither of `volume` and `piston_volume`, a
-        class beside `piston_volume`, no class for the tip, a liquid height under CAPACITIVE, a
-        resource the head cannot work, a piston or tip without room for the draw, or auto surface
-        following beside a distance or under OFF without a liquid height.
+      ValueError: An argument out of range, both or neither of `volume` and `piston_volume`, a class
+        beside `piston_volume`, no class for the tip, a liquid height under CAPACITIVE, a resource
+        the head cannot work, a refused `channel` over `well` (as `probe_liquid_height`), a piston
+        or tip without room for the draw, or auto surface following beside a distance or under OFF
+        without a liquid height.
       RuntimeError: No deck, no tips, the iSWAP not parked, a container without height-volume
         functions under CAPACITIVE or auto surface following, or no liquid found.
       TypeError: A tip that is not a Hamilton tip.
@@ -2409,8 +2498,10 @@ class Head96(Head):
       )
     if searched and liquid_height is not None:
       raise ValueError("liquid_height given under CAPACITIVE, whose search finds the surface")
-    containers = self._get_containers_under_channels(resource)
-    anchor, a1, bottom, top = self._get_target(resource, offset)
+    containers = self._get_containers_under_channels(resource=resource, channel=channel, well=well)
+    anchor, a1, bottom, top = self._get_target(
+      resource=resource, offset=offset, channel=channel, well=well
+    )
     if liquid_height is not None and not 0 <= liquid_height <= round(top - bottom, 2):
       raise ValueError(
         f"liquid_height must be between 0 and the {top - bottom:.2f} mm {anchor.name} is deep, "
@@ -2511,7 +2602,7 @@ class Head96(Head):
     channels = [channel for channel, t in enumerate(tips) if t is not None]
     pairs = [
       (
-        (anchor if containers is None else containers[channel]).tracker,
+        (anchor if containers is None else cast(Container, containers[channel])).tracker,
         cast(HamiltonTip, tips[channel]).tracker,
       )
       for channel in channels
@@ -2541,7 +2632,13 @@ class Head96(Head):
           raise RuntimeError(f"no liquid found in {anchor.name} down to its cavity bottom")
         surface = start = found
         if tracking:
-          self._update_volume_from_surface(anchor, surface, bottom)
+          self._update_volume_from_surface(
+            anchor=anchor,
+            containers=containers,
+            lld_sensor=lld_sensor,
+            surface=surface,
+            bottom=bottom,
+          )
       # A container under all 96 gives what every channel draws; a well gives one's.
       share = len(pairs) if containers is None else 1
       height = max(round(surface - bottom, 2), 0.0)
@@ -2949,6 +3046,8 @@ class Head96(Head):
     minimum_traverse_height_start: Optional[float] = None,
     minimum_traverse_height_end: Optional[float] = None,
     blow_out: Optional[bool] = None,
+    channel: str = "A1",
+    well: str = "A1",
   ) -> None:
     """Dispense liquid with the whole head, in one `C0 ED`.
 
@@ -3022,16 +3121,18 @@ class Head96(Head):
         `configuration.traversal_z_position` when None.
       blow_out: deprecated, give `blow_out_air_volume`. Until removed, a missing `jet` beside it
         means at the surface, as on main.
+      channel: the head channel placed over `well`, A1 to H12. A plate of 96 wells only.
+      well: the well `channel` is placed over, A1 to H12. A plate of 96 wells only.
 
     Raises:
-      ValueError: An argument out of range, both or neither of `volume` and `piston_volume`, a
-        class beside `piston_volume`, no class for the tip, a liquid height under CAPACITIVE, a
-        resource the head cannot work, a piston without the travel, a container without room,
-        auto surface following beside a distance or under OFF without a liquid height,
-        `blow_out` contradicting `blow_out_air_volume`, blow-out air beside `empty` or a cut-off
-        speed, or a stop-back, given or from a class, beside blow-out air, a settling time, a
-        pull-out distance, a post-mix or `empty` (not where the deprecated `jet` or `blow_out` sets
-        the mode).
+      ValueError: An argument out of range, both or neither of `volume` and `piston_volume`, a class
+        beside `piston_volume`, no class for the tip, a liquid height under CAPACITIVE, a resource
+        the head cannot work, a refused `channel` over `well` (as `probe_liquid_height`), a piston
+        without the travel, a container without room, auto surface following beside a distance or
+        under OFF without a liquid height, `blow_out` contradicting `blow_out_air_volume`, blow-out
+        air beside `empty` or a cut-off speed, or a stop-back, given or from a class, beside
+        blow-out air, a settling time, a pull-out distance, a post-mix or `empty` (not where the
+        deprecated `jet` or `blow_out` sets the mode).
       RuntimeError: No deck, no tips, the iSWAP not parked, a container without height-volume
         functions under CAPACITIVE or auto surface following, no liquid found, or a container
         found without the room.
@@ -3073,8 +3174,10 @@ class Head96(Head):
       raise ValueError("post_mix's auto_surface_following under lld_mode OFF needs a liquid_height")
     if searched and liquid_height is not None:
       raise ValueError("liquid_height given under CAPACITIVE, whose search finds the surface")
-    containers = self._get_containers_under_channels(resource)
-    anchor, a1, bottom, top = self._get_target(resource, offset)
+    containers = self._get_containers_under_channels(resource=resource, channel=channel, well=well)
+    anchor, a1, bottom, top = self._get_target(
+      resource=resource, offset=offset, channel=channel, well=well
+    )
     if liquid_height is not None and not 0 <= liquid_height <= round(top - bottom, 2):
       raise ValueError(
         f"liquid_height must be between 0 and the {top - bottom:.2f} mm {anchor.name} is deep, "
@@ -3184,7 +3287,11 @@ class Head96(Head):
     tipped = [cast(HamiltonTip, tips[channel]) for channel in channels]
     # An empty pushes out whatever each tip holds, whatever volume was asked.
     liquid = [t.tracker.get_used_volume() if empty else asked for t in tipped]
-    givers = [anchor] * len(channels) if containers is None else [containers[c] for c in channels]
+    givers = (
+      [anchor] * len(channels)
+      if containers is None
+      else [cast(Container, containers[c]) for c in channels]
+    )
 
     def check_room(error: Type[Exception]) -> None:
       needed: Dict[int, float] = {}
@@ -3251,7 +3358,13 @@ class Head96(Head):
           raise RuntimeError(f"no liquid found in {anchor.name} down to its cavity bottom")
         surface = start = found
         if tracking:
-          self._update_volume_from_surface(anchor, surface, bottom)
+          self._update_volume_from_surface(
+            anchor=anchor,
+            containers=containers,
+            lld_sensor=lld_sensor,
+            surface=surface,
+            bottom=bottom,
+          )
           # The search may have found more liquid than the model had.
           check_room(RuntimeError)
       # A dispense follows the surface up: no following toward the limit.
@@ -3351,22 +3464,24 @@ class Head96(Head):
     swap_speed: Optional[float] = None,
     settling_time: float = 0.0,
     minimum_traverse_height_end: Optional[float] = None,
+    channel: str = "A1",
+    well: str = "A1",
   ) -> None:
     """Mix in place with the whole head, then `mix.repetitions` strokes.
 
-    Placed as `aspirate` draws. Over a plate of many wells head channel A1 goes over well A1; over
-    a single container, or a plate of one well, the channel array is centred over it. The strokes
-    start `immersion_depth` under the surface: OFF takes the surface at `liquid_height` above the
-    cavity bottom, plus `offset` z, with the blow-out air drawn and expelled over the
-    well; CAPACITIVE draws the air at the traverse height, finds the surface by cLLD, sets the
-    tracker to the volume found and expels the air once risen. Each draw follows the surface down
-    by `mix.surface_following_distance`, or by what one draw lowers the surface under
+    Placed as `aspirate` draws. Over a plate of many wells head channel `channel` goes over `well`,
+    A1 over A1 by default; over a single container, or a plate of one well, the channel array is
+    centred over it. The strokes start `immersion_depth` under the surface: OFF takes the surface at
+    `liquid_height` above the cavity bottom, plus `offset` z, with the blow-out air drawn and
+    expelled over the well; CAPACITIVE draws the air at the traverse height, finds the surface by
+    cLLD, sets the tracker to the volume found and expels the air once risen. Each draw follows the
+    surface down by `mix.surface_following_distance`, or by what one draw lowers the surface under
     `mix.auto_surface_following`, and each expel follows it back up, so the tips do not drift. No
-    stroke goes lower than `minimum_allowed_z_position_during`: the following is capped first,
-    then the immersion depth, with a warning.
+    stroke goes lower than `minimum_allowed_z_position_during`: the following is capped first, then
+    the immersion depth, with a warning.
 
     Args:
-      resource: a plate (well A1, or its one well), a container, or wells (the first).
+      resource: a plate (`well`, or its one well), a container, or wells (the first).
       mix: volume, repetitions, flow rate and surface following. Auto surface following follows
         the surface found, or the one at `liquid_height` under OFF.
       offset: added to where head channel A1 goes, in mm. Its z moves the surface, the start and
@@ -3396,11 +3511,14 @@ class Head96(Head):
       swap_speed: into and out of the well, in mm/s. `default_swap_speed` when None.
       settling_time: wait after the last stroke, in s.
       minimum_traverse_height_end: tip bottom height after mixing, in mm. Safe Z when None.
+      channel: the head channel placed over `well`, A1 to H12. A plate of 96 wells only.
+      well: the well `channel` is placed over, A1 to H12. A plate of 96 wells only.
 
     Raises:
-      ValueError: An argument out of range, a deprecated name given beside its new one, a liquid
-        height under CAPACITIVE, a search speed under OFF, auto surface following under OFF without
-        a liquid height over 0, or a minimum height over the surface under OFF.
+      ValueError: An argument out of range, a deprecated name given beside its new one, a refused
+        `channel` over `well` (as `probe_liquid_height`), a liquid height under CAPACITIVE, a
+        search speed under OFF, auto surface following under OFF without a liquid height over 0,
+        or a minimum height over the surface under OFF.
       RuntimeError: If the head carries no tips, the iSWAP is not parked, the driver was given no
         deck, a CAPACITIVE search found no liquid, or the container has no height-volume functions
         under auto surface following.
@@ -3455,7 +3573,9 @@ class Head96(Head):
       immersion_depth = 0.0 if not searched and not liquid_height else self.default_immersion_depth
     if swap_speed is None:
       swap_speed = self.default_swap_speed
-    anchor, a1, bottom, z_top = self._get_target(resource, offset)
+    anchor, a1, bottom, z_top = self._get_target(
+      resource=resource, offset=offset, channel=channel, well=well
+    )
     if liquid_height is not None and not 0 <= liquid_height <= round(z_top - bottom, 2):
       raise ValueError(
         f"liquid_height must be between 0 and the {z_top - bottom:.2f} mm {anchor.name} is deep, "
@@ -3475,9 +3595,8 @@ class Head96(Head):
     lowest = round(lowest, 2)
     # A container under all 96 gives what every channel draws; a well gives one's.
     channels = sum(t is not None for t in self._get_mounted_tips())
-    per_draw = mix.volume * (
-      channels if self._get_containers_under_channels(resource) is None else 1
-    )
+    containers = self._get_containers_under_channels(resource=resource, channel=channel, well=well)
+    per_draw = mix.volume * (channels if containers is None else 1)
 
     def get_start_and_following(surface: float) -> Tuple[float, float]:
       """Where the strokes start under a surface in deck mm, and how far each follows it.
@@ -3552,7 +3671,13 @@ class Head96(Head):
       if found is None:
         raise RuntimeError(f"no liquid found in {anchor.name} down to its cavity bottom")
       if does_volume_tracking() and anchor.supports_compute_height_volume_functions():
-        self._update_volume_from_surface(anchor, found, bottom)
+        self._update_volume_from_surface(
+          anchor=anchor,
+          containers=containers,
+          lld_sensor=lld_sensor,
+          surface=found,
+          bottom=bottom,
+        )
       start, following = get_start_and_following(found)
       await self.move_tool_bottom_to_z_position(start, speed=swap_speed)
       await strokes()

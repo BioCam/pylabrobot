@@ -4,9 +4,12 @@ from typing import Any, List, cast
 from pylabrobot.hamilton.star.device import RECORDING_STARLET
 from pylabrobot.hamilton.star.driver.features.head import HEAD_REFERENCE_SHAFT
 from pylabrobot.hamilton.star.driver.features.head96 import Head96
+from pylabrobot.hamilton.star.driver.lld_mode import LLDMode
 from pylabrobot.hamilton.star.driver.simulator import STARSimulationDriver
+from pylabrobot.lib.liquid_handling.mix import Mix
 from pylabrobot.resources import set_tip_tracking
 from pylabrobot.resources.agenbio.plates import agenbio_1_troughplate_190mL_Fl
+from pylabrobot.resources.carrier import Carrier
 from pylabrobot.resources.hamilton import (
   TIP_CAR_480_A00,
   STARLetDeck,
@@ -80,6 +83,44 @@ class TestSimulatedHead96MasterCommands(unittest.IsolatedAsyncioTestCase):
     self.assertAlmostEqual(self.driver.head96_dispensing_drive_uL, 125.0)
     self.assertAlmostEqual(await self.piston(), 125.0, delta=0.05)
     self.assertEqual(trough.tracker.get_used_volume(), 100_000.0)
+
+  async def test_with_channel_a1_tipless_the_overhang_and_a_found_surface_come_from_the_tips(self):
+    self.tip_rack.set_tip_state(
+      {
+        spot.get_identifier(): spot.get_identifier() == "G11"
+        for spot in self.tip_rack.get_all_items()
+      }
+    )
+    await self.head.pick_up_tips(self.tip_rack)
+    self.assertAlmostEqual(await self.head.request_tip_overhang(), self.tip_length, delta=0.05)
+    trough = self.trough_plate.get_item(0)
+    trough.tracker.set_volume(100_000.0)
+    height = await self.head.probe_liquid_height(resource=trough, lld_sensor="G11 or H12")
+    self.assertAlmostEqual(height, trough.compute_height_from_volume(100_000.0), delta=0.1)
+
+  async def test_a_found_surface_sets_the_volume_of_the_well_under_the_sensing_channel(self):
+    from pylabrobot.resources import set_volume_tracking
+    from pylabrobot.resources.corning.plates import cor_96_wellplate_360uL_Fb
+
+    set_volume_tracking(True)
+    self.addCleanup(set_volume_tracking, False)
+    plate_carrier = cast(Carrier, self.deck.get_resource("plate carrier"))
+    plate_carrier[1] = plate = cor_96_wellplate_360uL_Fb(name="plate")
+    plate.get_item("G11").tracker.set_volume(200.0)
+    self.tip_rack.set_tip_state(
+      {
+        spot.get_identifier(): spot.get_identifier() == "G11"
+        for spot in self.tip_rack.get_all_items()
+      }
+    )
+    await self.head.pick_up_tips(self.tip_rack)
+    await self.head.mix(
+      resource=plate,
+      mix=Mix(volume=10.0, repetitions=1, flow_rate=50.0),
+      lld_mode=LLDMode.CAPACITIVE,
+    )
+    self.assertEqual(plate.get_item("A1").tracker.get_used_volume(), 0.0)
+    self.assertAlmostEqual(plate.get_item("G11").tracker.get_used_volume(), 200.0, delta=2.0)
 
   async def test_a_negative_x_is_read_back_negative(self):
     await self.send("EA", xs="00100", xd=1, yh="2500", ze="2200", af="00000", bv="00000")

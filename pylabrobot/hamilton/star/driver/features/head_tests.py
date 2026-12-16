@@ -20,10 +20,12 @@ from pylabrobot.hamilton.star.driver.features.x_arm import XArm
 from pylabrobot.hamilton.star.driver.lld_mode import LLDMode
 from pylabrobot.hamilton.star.driver.simulator import STARSimulationDriver
 from pylabrobot.lib.liquid_handling.mix import Mix
+from pylabrobot.resources.carrier import Carrier
 from pylabrobot.resources.coordinate import Coordinate
 from pylabrobot.resources.hamilton import STARDeck, STARLetDeck
 from pylabrobot.resources.n_channel_pipettes import NChannelPipette
 from pylabrobot.resources.tip import Tip
+from pylabrobot.resources.tip_rack import TipRack
 from pylabrobot.serializer import serialize
 
 # The 96-head on the device this package ships a recording of.
@@ -1050,6 +1052,16 @@ class TestMix(unittest.IsolatedAsyncioTestCase):
     await self._record_lld(zl_error="H0ZLid0001er70")
     self.assertEqual(await self.head.probe_liquid_height(self.plate), 0.0)
 
+  async def test_probe_liquid_height_with_the_defaults_takes_one_well_or_a_384_plate(self):
+    from pylabrobot.resources.greiner.plates import Greiner_384_wellplate_28ul_Fb
+
+    plate_carrier = cast(Carrier, self.deck.get_resource("plate carrier"))
+    plate_carrier[3] = plate_384 = Greiner_384_wellplate_28ul_Fb(name="plate 384")
+    await self._record_lld(zl_error="H0ZLid0001er70")
+    for resource in (self.plate.get_item("B1"), plate_384):
+      with self.subTest(resource=resource.name):
+        self.assertEqual(await self.head.probe_liquid_height(resource=resource), 0.0)
+
   async def test_probe_liquid_volume_is_the_volume_at_the_height(self):
     well = self.plate.get_item("A1")
     bottom = well.get_location_wrt(self.deck, "c", "c", "cavity_bottom").z
@@ -1988,6 +2000,51 @@ class TestHead96AspirateDispense(unittest.IsolatedAsyncioTestCase):
     others = {w.tracker.get_used_volume() for w in self.plate.get_all_items()[1:]}
     self.assertEqual(others, {200.0})
 
+  async def test_a_channel_over_a_well_goes_there_and_books_that_quadrant_only(self):
+    # tips on rows A, C, E, G of the odd columns: one checkerboard quadrant of channels
+    tip_rack = cast(TipRack, self.deck.get_resource("tip_rack_01"))
+    await self.head.drop_tips(tip_rack)
+    identifiers = [spot.get_identifier() for spot in tip_rack.get_all_items()]
+    tip_rack.set_tip_state(
+      {
+        identifier: identifier[0] in "ACEG" and int(identifier[1:]) % 2 == 1
+        for identifier in identifiers
+      }
+    )
+    await self.head.pick_up_tips(tip_rack)
+    # channel, well, the well under channel A1, and the quadrant's rows and first column
+    for channel, well_identifier, under_a1, rows, first_column in (
+      ("A1", "A1", "A1", "ACEG", 1),
+      ("A1", "A2", "A2", "ACEG", 2),
+      ("A1", "B1", "B1", "BDFH", 1),
+      ("A1", "B2", "B2", "BDFH", 2),
+      ("C3", "C3", "A1", "ACEG", 1),
+    ):
+      with self.subTest(channel=channel, well=well_identifier):
+        self.sent.clear()
+        await self.head.aspirate(
+          resource=self.plate, volume=50.0, channel=channel, well=well_identifier
+        )
+        centre = self.plate.get_item(under_a1).get_location_wrt(
+          self.deck, "c", "c", "cavity_bottom"
+        )
+        self.assertEqual(self.sent[0][1]["x_position"], round(centre.x * 10))
+        self.assertEqual(self.sent[0][1]["y_position"], round(centre.y * 10))
+        drawn = {
+          well.get_identifier()
+          for well in self.plate.get_all_items()
+          if well.tracker.get_used_volume() < 200.0
+        }
+        quadrant = {f"{row}{column}" for row in rows for column in range(first_column, 13, 2)}
+        self.assertEqual(drawn, quadrant)
+        await self.head.dispense(
+          resource=self.plate, volume=50.0, channel=channel, well=well_identifier
+        )
+        self.assertEqual(self.well_volumes(), {200.0})
+    for channel, message in (("B2", "carries no tip"), ("A13", "is no head channel")):
+      with self.subTest(channel=channel), self.assertRaisesRegex(ValueError, message):
+        await self.head.aspirate(resource=self.plate, volume=5.0, channel=channel, well="B2")
+
   async def test_the_deprecated_default_aspirate_immersion_depth_is_default_immersion_depth(self):
     with self.assertWarnsRegex(DeprecationWarning, "removed in March 2027"):
       self.head.default_aspirate_immersion_depth = 3.0
@@ -2281,6 +2338,14 @@ class TestHead96AspirateDispense(unittest.IsolatedAsyncioTestCase):
       with self.subTest(name):
         with self.assertRaises(ValueError):
           await refused()
+    anchored_refusals = (
+      ("beside", self.plate),
+      ("96 wells only", self.trough),
+      ("96 wells only", self.plate.get_all_items()),
+    )
+    for message, resource in anchored_refusals:
+      with self.subTest(message), self.assertRaisesRegex(ValueError, message):
+        await self.head.aspirate(resource=resource, volume=5.0, well="B2")
     self.assertEqual(self.sent, [])
     self.assertEqual(await self.head.request_z_position(), z)
 
