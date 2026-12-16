@@ -673,6 +673,7 @@ class TestMix(unittest.IsolatedAsyncioTestCase):
     self.driver.send_command = recorded  # type: ignore[assignment]
 
   async def test_the_strokes_are_sent_as_legacy_sends_them(self):
+    # The strokes' floor takes the overhang read, to 0.1 mm, at the start: 51.8 mm here.
     await self.head.mix(
       self.plate, Mix(volume=100.0, repetitions=2, flow_rate=200.0), liquid_height=5.0
     )
@@ -681,10 +682,10 @@ class TestMix(unittest.IsolatedAsyncioTestCase):
       self.sent,
       [
         f"H0PA{head}dj1da00259dv10341dc00000zd0000zh47710to000",
-        f"H0PA{head}dj1da05170dv10341dc00000zd0000zh47730to000",
-        f"H0PB{head}db05170dv10341dd0000ze0000zh47730du00000",
-        f"H0PA{head}dj1da05170dv10341dc00000zd0000zh47730to000",
-        f"H0PB{head}db05170dv10341dd0000ze0000zh47730du00000",
+        f"H0PA{head}dj1da05170dv10341dc00000zd0000zh47690to000",
+        f"H0PB{head}db05170dv10341dd0000ze0000zh47690du00000",
+        f"H0PA{head}dj1da05170dv10341dc00000zd0000zh47690to000",
+        f"H0PB{head}db05170dv10341dd0000ze0000zh47690du00000",
         f"H0PB{head}db00259dv10341dd0000ze0000zh36100du00000",
       ],
     )
@@ -837,9 +838,16 @@ class TestMix(unittest.IsolatedAsyncioTestCase):
     zl = next(command for command in order if command.startswith("H0ZL"))
     self.assertIn(f"zh{c.z_drive_mm_to_increments(bottom + overhang):05}", zl)
     self.assertIn("zi0000", zl)
-    # Down from the surface to 2 mm under it, then the strokes; the rise comes before the air out.
+    # Down from the surface to 2 mm under it at the swap speed, the strokes, out by the 10 mm
+    # pull-out at the swap speed; the rise comes before the air out.
     moves = [command for command in order if command.startswith("H0ZA")]
-    self.assertIn(f"za{c.z_drive_mm_to_increments(bottom + 3.0 + overhang):05}", moves[-2])
+    self.assertEqual(
+      moves[-3],
+      f"H0ZAza{c.z_drive_mm_to_increments(bottom + 3.0 + overhang):05}zv00800zr080000zw15",
+    )
+    self.assertIn("zv00800", moves[-2])
+    pulled_out = c.z_drive_mm_to_increments(bottom + 13.0 + overhang)
+    self.assertAlmostEqual(int(moves[-2][6:11]), pulled_out, delta=20)  # overhang to 0.1 mm
     self.assertTrue(order.index(moves[-1]) < len(order) - 1 and order[-1].startswith("H0PB"))
     self.assertAlmostEqual(well.tracker.get_used_volume(), well.compute_volume_from_height(5.0))
 
@@ -881,7 +889,7 @@ class TestMix(unittest.IsolatedAsyncioTestCase):
     )
     # The surface is found 6 mm up: the start is 3 mm under it, the offset's z not added.
     moves = [command for command in order if command.startswith("H0ZA")]
-    self.assertIn(await self._get_start(order, 3.0), moves[-2])
+    self.assertIn(await self._get_start(order, 3.0), moves[-3])
 
   async def test_a_start_past_the_cavity_bottom_is_raised_and_warns(self):
     order = await self._record_lld()
@@ -892,8 +900,13 @@ class TestMix(unittest.IsolatedAsyncioTestCase):
         liquid_height=1.0,
       )
     self.assertIn("plate_well_A1", logs.output[0])
-    start = await self._get_start(order, 0.0)
-    self.assertTrue(any(start in move for move in order if move.startswith("H0ZA")))
+    # Down to the 1 mm surface, then in at the swap speed to the cavity bottom; the overhang is
+    # read to 0.1 mm where the head stands, so the start is within 20 increments.
+    moves = [command for command in order if command.startswith("H0ZA")]
+    self.assertIn(f"{await self._get_start(order, 1.0)}zv16000", moves[1])
+    start = int((await self._get_start(order, 0.0))[2:])
+    self.assertIn("zv00800", moves[2])
+    self.assertAlmostEqual(int(moves[2][6:11]), start, delta=20)
     strokes = [command for command in order if command[2:4] in ("PA", "PB")]
     self.assertIn("zd0000", strokes[1])
 
@@ -906,8 +919,47 @@ class TestMix(unittest.IsolatedAsyncioTestCase):
         liquid_height=6.0,
         mix_position_from_liquid_surface=3.0,
       )
-    start = await self._get_start(order, 3.0)
-    self.assertTrue(any(start in move for move in order if move.startswith("H0ZA")))
+    # 3 mm under the 6 mm surface, within the 0.1 mm the overhang is read to.
+    moves = [command for command in order if command.startswith("H0ZA")]
+    start = int((await self._get_start(order, 3.0))[2:])
+    self.assertAlmostEqual(int(moves[2][6:11]), start, delta=20)
+
+  async def test_off_swaps_only_into_and_out_of_the_liquid(self):
+    # Down to the 6 mm surface at the approach speed, 2 mm in and 4 mm out at the swap speed, then
+    # the rise at the drive default: the swap never covers the well above the surface.
+    order = await self._record_lld()
+    a1 = self.head._get_target(self.plate, None)[1]
+    await self.head.mix(
+      self.plate,
+      Mix(volume=50.0, repetitions=1, flow_rate=100.0),
+      liquid_height=6.0,
+      pull_out_distance_transport_air=4.0,
+      minimum_traverse_height_end=a1.z + 20.0,
+    )
+    moves = [command for command in order if command.startswith("H0ZA")][1:]
+    self.assertEqual([move[11:18] for move in moves], ["zv16000", "zv00800", "zv00800", "zv17000"])
+    for move, height in zip(moves, (6.0, 4.0, 8.0, 20.0)):
+      expected = int((await self._get_start(order, height))[2:])
+      # the overhang is read to 0.1 mm, either way, wherever the head stands
+      self.assertAlmostEqual(int(move[6:11]), expected, delta=40)
+
+  async def test_a_pull_out_under_the_immersion_depth_is_refused_before_moving(self):
+    order = await self._record_lld()
+    with self.assertRaisesRegex(ValueError, "the tips would stay in the liquid"):
+      await self.head.mix(
+        self.plate,
+        Mix(volume=50.0, repetitions=1, flow_rate=100.0),
+        liquid_height=6.0,
+        immersion_depth=3.0,
+        pull_out_distance_transport_air=2.0,
+      )
+    self.assertEqual(order, [])
+
+  async def test_the_deprecated_mix_swap_start_clearance_warns(self):
+    with self.assertWarnsRegex(DeprecationWarning, "March 2027"):
+      self.head.mix_swap_start_clearance = 8.0
+    with self.assertWarnsRegex(DeprecationWarning, "it is not used"):
+      self.assertEqual(self.head.mix_swap_start_clearance, 5.0)
 
   async def test_an_offset_z_call_without_a_liquid_height_starts_at_the_offset(self):
     order = await self._record_lld()
@@ -916,9 +968,10 @@ class TestMix(unittest.IsolatedAsyncioTestCase):
     )
     # No liquid height, no surface to go under: offset z's 3 mm over the cavity bottom.
     moves = [command for command in order if command.startswith("H0ZA")]
-    self.assertIn(await self._get_start(order, 3.0), moves[2])
-    # Into the well at `default_swap_speed`, 4 mm/s.
-    self.assertEqual(moves[2], "H0ZAza48310zv00800zr080000zw15")
+    # Nothing to go under: straight to the start at the approach speed, then out by the pull-out
+    # at `default_swap_speed`, 4 mm/s.
+    self.assertEqual(moves[1], "H0ZAza48310zv16000zr080000zw15")
+    self.assertIn("zv00800", moves[2])
     draw, expel = [command for command in order if command[2:4] in ("PA", "PB")][1:3]
     # Their limit moves with offset z too.
     self.assertTrue(draw.endswith("zd0000zh48330to000"))
@@ -929,7 +982,7 @@ class TestMix(unittest.IsolatedAsyncioTestCase):
     with self.assertNoLogs("pylabrobot.hamilton.star.driver.features.head96", "WARNING"):
       await self.head.mix(self.plate, Mix(volume=50.0, repetitions=1, flow_rate=100.0))
     moves = [command for command in order if command.startswith("H0ZA")]
-    self.assertIn(await self._get_start(order, 0.0), moves[2])
+    self.assertIn(await self._get_start(order, 0.0), moves[1])
 
   async def test_a_negative_immersion_depth_starts_over_the_surface(self):
     order = await self._record_lld()
@@ -940,8 +993,9 @@ class TestMix(unittest.IsolatedAsyncioTestCase):
         liquid_height=3.0,
         immersion_depth=-1.0,
       )
+    # Over the surface: no swap in, straight to the start at the approach speed.
     moves = [command for command in order if command.startswith("H0ZA")]
-    self.assertIn(await self._get_start(order, 4.0), moves[2])
+    self.assertIn(f"{await self._get_start(order, 4.0)}zv16000", moves[1])
 
   async def test_an_offset_z_with_no_liquid_height_or_immersion_is_the_start_height(self):
     order = await self._record_lld()
@@ -955,7 +1009,7 @@ class TestMix(unittest.IsolatedAsyncioTestCase):
       )
     moves = [command for command in order if command.startswith("H0ZA")]
     start = await self._get_start(order, 5.0)
-    self.assertIn(start, moves[2])
+    self.assertIn(start, moves[1])
     # Offset z moves the limit with it: no following is left.
     draw = [command for command in order if command[2:4] == "PA"][1]
     zd = int(draw.split("zd")[1][:4])

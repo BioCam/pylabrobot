@@ -298,8 +298,6 @@ class Head96(Head):
   default_clld_post_detection_distance: float = 2.0
   # Mix: air drawn above the well and expelled there after, in uL.
   default_mix_blow_out_air_volume: float = 5.0
-  # Mix: how far above the well top the swap into it starts, in mm.
-  mix_swap_start_clearance: float = 5.0
   # Immersion below a surface over liquid, found or an OFF liquid height over 0, in mm, unless the
   # call gives one; no lower than the limit. Aspirate, dispense and mix, as `Pipettes.default_immersion_depth`.
   default_immersion_depth: float = 2.0
@@ -368,6 +366,26 @@ class Head96(Head):
       stacklevel=2,
     )
     self.default_immersion_depth = value
+
+  @property
+  def mix_swap_start_clearance(self) -> float:
+    """Deprecated, removed in March 2027: a mix swaps in and out from the liquid surface."""
+    warnings.warn(
+      "`mix_swap_start_clearance` is deprecated and will be removed in March 2027: a mix goes "
+      "down to the surface at the approach speed and swaps from there; it is not used",
+      DeprecationWarning,
+      stacklevel=2,
+    )
+    return 5.0
+
+  @mix_swap_start_clearance.setter
+  def mix_swap_start_clearance(self, value: float) -> None:
+    warnings.warn(
+      "`mix_swap_start_clearance` is deprecated and will be removed in March 2027: a mix goes "
+      "down to the surface at the approach speed and swaps from there; it is not used",
+      DeprecationWarning,
+      stacklevel=2,
+    )
 
   @property
   def default_mix_position_from_liquid_surface(self) -> float:
@@ -3487,6 +3505,7 @@ class Head96(Head):
     blow_out_air_volume: Optional[float] = None,
     mix_position_from_liquid_surface: Optional[float] = None,
     swap_speed: Optional[float] = None,
+    pull_out_distance_transport_air: Optional[float] = None,
     settling_time: float = 0.0,
     minimum_traverse_height_end: Optional[float] = None,
     channel: str = "A1",
@@ -3497,9 +3516,10 @@ class Head96(Head):
     Placed as `aspirate` draws. Over a plate of many wells head channel `channel` goes over `well`,
     A1 over A1 by default; over a single container, or a plate of one well, the channel array is
     centred over it. The strokes start `immersion_depth` under the surface: OFF takes the surface at
-    `liquid_height` above the cavity bottom, plus `offset` z, with the blow-out air drawn and
-    expelled over the well; CAPACITIVE draws the air at the traverse height, finds the surface by
-    cLLD, sets the tracker to the volume found and expels the air once risen. Each draw follows the
+    `liquid_height` above the cavity bottom, plus `offset` z; CAPACITIVE finds it by cLLD and sets
+    the tracker to the volume found. Both draw the blow-out air at the traverse height, go down to
+    the surface at the approach speed, in by the immersion depth and out by
+    `pull_out_distance_transport_air` at the swap speed, rise and expel the air. Each draw follows the
     surface down by `mix.surface_following_distance`, or by what one draw lowers the surface under
     `mix.auto_surface_following`, and each expel follows it back up, so the tips do not drift. No
     stroke goes lower than `minimum_allowed_z_position_during`: the following is capped first, then
@@ -3533,7 +3553,11 @@ class Head96(Head):
         `default_mix_blow_out_air_volume` when None.
       mix_position_from_liquid_surface: deprecated, removed in March 2027; give `immersion_depth`,
         which it is taken as.
-      swap_speed: into and out of the well, in mm/s. `default_swap_speed` when None.
+      swap_speed: in from the surface by the immersion depth and out by the pull-out distance, in
+        mm/s. `default_swap_speed` when None.
+      pull_out_distance_transport_air: rise at the swap speed after the strokes, in mm, as
+        `aspirate`'s; no higher than `minimum_traverse_height_end`. 10.0 when None. Refused under the
+        immersion depth, which would leave the tips in the liquid.
       settling_time: wait after the last stroke, in s.
       minimum_traverse_height_end: tip bottom height after mixing, in mm. Safe Z when None.
       channel: the head channel placed over `well`, A1 to H12. A plate of 96 wells only.
@@ -3543,7 +3567,8 @@ class Head96(Head):
       ValueError: An argument out of range, a deprecated name given beside its new one, a refused
         `channel` over `well` (as `probe_liquid_height`), a liquid height under CAPACITIVE, a
         search speed under OFF, auto surface following under OFF without a liquid height over 0,
-        or a minimum height over the surface under OFF.
+        a minimum height over the surface under OFF, or a pull-out distance under the immersion
+        depth.
       RuntimeError: If the head carries no tips, the iSWAP is not parked, the driver was given no
         deck, `channel` and `well` are given to a head that is not modelled, a CAPACITIVE search
         found no liquid, or the container has no height-volume functions under auto surface
@@ -3599,6 +3624,13 @@ class Head96(Head):
       immersion_depth = 0.0 if not searched and not liquid_height else self.default_immersion_depth
     if swap_speed is None:
       swap_speed = self.default_swap_speed
+    if pull_out_distance_transport_air is None:
+      pull_out_distance_transport_air = 10.0
+    if pull_out_distance_transport_air < max(immersion_depth, 0.0):
+      raise ValueError(
+        f"pull_out_distance_transport_air {pull_out_distance_transport_air} mm is under the "
+        f"{immersion_depth} mm immersion depth: the tips would stay in the liquid"
+      )
     anchor, a1, bottom, z_top = self._get_target(
       resource=resource, offset=offset, channel=channel, well=well
     )
@@ -3666,6 +3698,13 @@ class Head96(Head):
       if settling_time:
         await asyncio.sleep(settling_time)
 
+    async def pull_out() -> None:
+      # Out at the swap speed, no higher than where the rise ends.
+      target = round(start + pull_out_distance_transport_air, 2)
+      if minimum_traverse_height_end is not None:
+        target = min(target, minimum_traverse_height_end)
+      await self.move_tool_bottom_to_z_position(target, speed=swap_speed)
+
     async def rise() -> None:
       if minimum_traverse_height_end is None:
         await self.move_to_safe_z()
@@ -3673,20 +3712,22 @@ class Head96(Head):
         await self.move_tool_bottom_to_z_position(minimum_traverse_height_end)
 
     if not searched:
-      swap_start = z_top + self.mix_swap_start_clearance
+      # The surface known: down to it at the approach speed, in at the swap speed.
+      surface = round(shifted + (liquid_height or 0.0), 2)
       try:
-        await self.move_tool_bottom_to_z_position(swap_start, speed=approach_speed)
         if blow_out_air_volume:
           await self._aspirate_in_place(blow_out_air_volume, mix.flow_rate, minimum_height=bottom)
-        await self.move_tool_bottom_to_z_position(start, speed=swap_speed)
+        await self.move_tool_bottom_to_z_position(max(surface, start), speed=approach_speed)
+        if start < surface:
+          await self.move_tool_bottom_to_z_position(start, speed=swap_speed)
         await strokes()
-        await self.move_tool_bottom_to_z_position(swap_start, speed=swap_speed)
-        if blow_out_air_volume:
-          await self._dispense_in_place(blow_out_air_volume, mix.flow_rate)
+        await pull_out()
       except STARFirmwareError:
         await self.move_to_safe_z()
         raise
       await rise()
+      if blow_out_air_volume:
+        await self._dispense_in_place(blow_out_air_volume, mix.flow_rate)
       return
 
     # CAPACITIVE: the air in the tips before they reach the liquid, then down once.
@@ -3707,6 +3748,7 @@ class Head96(Head):
       start, following = get_start_and_following(found)
       await self.move_tool_bottom_to_z_position(start, speed=swap_speed)
       await strokes()
+      await pull_out()
     except BaseException:
       await self.move_to_safe_z()
       raise
