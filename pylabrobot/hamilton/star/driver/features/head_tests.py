@@ -7,7 +7,7 @@ import random
 import tempfile
 import unittest
 import warnings
-from typing import Any, Dict, List, Optional, Set, Tuple, cast
+from typing import Any, Dict, List, Literal, Optional, Set, Tuple, cast
 from unittest.mock import DEFAULT, AsyncMock, patch
 
 from pylabrobot.hamilton.protocol.text.framing import assemble_command
@@ -779,6 +779,40 @@ class TestMix(unittest.IsolatedAsyncioTestCase):
 
     self.driver.send_command = lld  # type: ignore[assignment]
     return order
+
+  async def test_over_two_sensing_wells_the_one_the_search_stops_at_is_set(self):
+    from pylabrobot.resources import set_volume_tracking
+
+    set_volume_tracking(True)
+    self.addCleanup(set_volume_tracking, False)
+    tip_rack = cast(TipRack, self.deck.get_resource("tip_rack_01"))
+    await self.head.drop_tips(tip_rack)
+    identifiers = [spot.get_identifier() for spot in tip_rack.get_all_items()]
+    tip_rack.set_tip_state({identifier: identifier in ("A1", "H12") for identifier in identifiers})
+    await self.head.pick_up_tips(tip_rack)
+    a1, h12 = self.plate.get_item("A1"), self.plate.get_item("H12")
+    bottom = a1.get_location_wrt(self.deck, "c", "c", "cavity_bottom").z
+    overhang = await self.head.request_tip_overhang()
+    c = self.head.configuration
+    found_volume = a1.compute_volume_from_height(2.0)
+    # "any" stops at the highest tracked surface, H12's; "all" at the lowest, A1's
+    cases: List[Tuple[Literal["any", "all"], Any, Any, float]] = [
+      ("any", h12, a1, 50.0),
+      ("all", a1, h12, 200.0),
+    ]
+    for lld_sensor, found, kept, kept_volume in cases:
+      with self.subTest(lld_sensor=lld_sensor):
+        a1.tracker.set_volume(50.0)
+        h12.tracker.set_volume(200.0)
+        await self._record_lld(rh=c.z_drive_mm_to_increments(bottom + 2.0 + overhang))
+        await self.head.mix(
+          resource=self.plate,
+          mix=Mix(volume=5.0, repetitions=1, flow_rate=50.0),
+          lld_mode=LLDMode.CAPACITIVE,
+          lld_sensor=lld_sensor,
+        )
+        self.assertAlmostEqual(found.tracker.get_used_volume(), found_volume, delta=0.5)
+        self.assertEqual(kept.tracker.get_used_volume(), kept_volume)
 
   async def test_under_clld_the_air_goes_in_first_and_the_head_rises_once(self):
     from pylabrobot.resources import set_volume_tracking
@@ -2041,9 +2075,34 @@ class TestHead96AspirateDispense(unittest.IsolatedAsyncioTestCase):
           resource=self.plate, volume=50.0, channel=channel, well=well_identifier
         )
         self.assertEqual(self.well_volumes(), {200.0})
-    for channel, message in (("B2", "carries no tip"), ("A13", "is no head channel")):
-      with self.subTest(channel=channel), self.assertRaisesRegex(ValueError, message):
-        await self.head.aspirate(resource=self.plate, volume=5.0, channel=channel, well="B2")
+    # mix places the head as aspirate does, through the same anchor
+    positions: List[Tuple[float, float]] = []
+    move = self.head.move_to_xy_position
+
+    async def recorded_move(x: float, y: float, **kwargs: Any) -> None:
+      positions.append((x, y))
+      await move(x, y, **kwargs)
+
+    self.head.move_to_xy_position = recorded_move  # type: ignore[method-assign]
+    await self.head.mix(
+      resource=self.plate,
+      mix=Mix(volume=10.0, repetitions=1, flow_rate=50.0),
+      liquid_height=1.0,
+      channel="A1",
+      well="B2",
+    )
+    centre = self.plate.get_item("B2").get_location_wrt(self.deck, "c", "c", "cavity_bottom")
+    self.assertAlmostEqual(positions[0][0], centre.x, delta=0.05)
+    self.assertAlmostEqual(positions[0][1], centre.y, delta=0.05)
+    self.sent.clear()
+    for channel, well, message in (
+      ("B2", "B2", "carries no tip"),
+      ("A13", "B2", "is no head channel"),
+      ("A1", "A13", "is no well"),
+    ):
+      with self.subTest(channel=channel, well=well), self.assertRaisesRegex(ValueError, message):
+        await self.head.aspirate(resource=self.plate, volume=5.0, channel=channel, well=well)
+    self.assertEqual(self.sent, [])
 
   async def test_the_deprecated_default_aspirate_immersion_depth_is_default_immersion_depth(self):
     with self.assertWarnsRegex(DeprecationWarning, "removed in March 2027"):

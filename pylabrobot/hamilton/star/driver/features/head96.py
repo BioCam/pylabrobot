@@ -551,8 +551,9 @@ class Head96(Head):
 
     Raises:
       ValueError: A plate of neither 1 nor 96 wells, a list not of 96 wells, one well of a plate
-        of many; with `channel` over `well`, an unknown or tipless `channel`, or a channel
-        carrying a tip past the plate's edge.
+        of many; with `channel` over `well`, an unknown or tipless `channel`, an unknown `well`,
+        a plate turned other than by quarter turns or off the head's pitch, or a channel carrying
+        a tip past the plate's edge.
       RuntimeError: If `channel` and `well` are given to a head that is not modelled.
     """
     if isinstance(resource, Plate):
@@ -574,6 +575,8 @@ class Head96(Head):
           f"head channel {channel} carries no tip: give a channel that carries one as `channel`, "
           "and the well it goes over as `well`"
         )
+      if well not in {item.get_identifier() for item in resource.get_all_items()}:
+        raise ValueError(f"{well!r} is no well of {resource.name}: give one of A1 to H12")
       under = get_items_under_channels(head=head, grid=resource, channel=channel, item=well)
       # channel order runs down each column, then right
       containers: List[Optional[Container]] = [
@@ -1391,9 +1394,11 @@ class Head96(Head):
 
     Raises:
       ValueError: If an argument is out of range, or `channel` over `well` is refused: an unknown
-        or tipless channel, a tipped channel beside the plate, or not a plate of 96 wells.
+        or tipless channel, an unknown well, a tipped channel beside the plate, a plate turned or
+        off the head's pitch, or not a plate of 96 wells.
       RuntimeError: If the head carries no tips, the iSWAP is not parked, the driver was given no
-        deck, or liquid was found in some rounds and not in others.
+        deck, `channel` and `well` are given to a head that is not modelled, or liquid was found
+        in some rounds and not in others.
     """
     if n_replicates < 1:
       raise ValueError(f"n_replicates must be at least 1, is {n_replicates}")
@@ -1971,16 +1976,18 @@ class Head96(Head):
     surface: float,
     bottom: float,
   ) -> None:
-    """Set the tracker of the container the surface was found in to the volume it stands for,
-    warning when 20 % off.
+    """Set the found container's tracker to the volume the surface stands for, 20 % off warned.
+
+    The found container is the one under the tipped sensor channels, A1, B2, G11 and H12 within
+    `lld_sensor`. Where those stand over several, the search stopped at the one whose tracked
+    surface is highest, lowest under "all", as the sensors trigger.
 
     Args:
-      anchor: the container the head was placed by; the one where a container takes all 96.
+      anchor: the container the head was placed by; the found one where a container takes all 96.
       containers: the container under each channel, as `_get_containers_under_channels`.
-      lld_sensor: the sensors searched; under the first of A1, B2, G11, H12 among them carrying a
-        tip is the container the surface was found in.
+      lld_sensor: the sensors searched.
       surface: the surface found, in deck mm.
-      bottom: the container's cavity bottom, in deck mm.
+      bottom: `anchor`'s cavity bottom, in deck mm.
     """
     container = anchor
     if containers is not None and self.resource is not None:
@@ -1988,11 +1995,28 @@ class Head96(Head):
       sensing = {"A1 or B2": ("A1", "B2"), "G11 or H12": ("G11", "H12")}.get(
         lld_sensor, ("A1", "B2", "G11", "H12")
       )
+      candidates: List[Container] = []
       for name in sensing:
         index = shafts.index(self.resource.get_item(name))
-        if shafts[index].has_tip() and containers[index] is not None:
-          container = cast(Container, containers[index])
-          break
+        under = containers[index]
+        if shafts[index].has_tip() and under is not None and under not in candidates:
+          candidates.append(under)
+
+      def get_tracked_surface(candidate: Container) -> float:
+        """The candidate's tracked surface, in absolute mm."""
+        return candidate.get_absolute_location("c", "c", "cavity_bottom").z + (
+          candidate.compute_height_from_volume(candidate.tracker.get_used_volume())
+        )
+
+      if len(candidates) == 1:
+        container = candidates[0]
+      elif candidates:
+        container = (min if lld_sensor == "all" else max)(candidates, key=get_tracked_surface)
+      if candidates:
+        bottom += (
+          container.get_absolute_location("c", "c", "cavity_bottom").z
+          - anchor.get_absolute_location("c", "c", "cavity_bottom").z
+        )
     try:
       measured = container.compute_volume_from_height(max(round(surface - bottom, 2), 0.0))
     except ValueError:
@@ -2464,8 +2488,9 @@ class Head96(Head):
         the head cannot work, a refused `channel` over `well` (as `probe_liquid_height`), a piston
         or tip without room for the draw, or auto surface following beside a distance or under OFF
         without a liquid height.
-      RuntimeError: No deck, no tips, the iSWAP not parked, a container without height-volume
-        functions under CAPACITIVE or auto surface following, or no liquid found.
+      RuntimeError: No deck, no tips, the iSWAP not parked, `channel` and `well` on a head not
+        modelled, a container without height-volume functions under CAPACITIVE or auto surface
+        following, or no liquid found.
       TypeError: A tip that is not a Hamilton tip.
     """
     for name, flag in (("jet", jet), ("blow_out", blow_out)):
@@ -3133,9 +3158,9 @@ class Head96(Head):
         air beside `empty` or a cut-off speed, or a stop-back, given or from a class, beside
         blow-out air, a settling time, a pull-out distance, a post-mix or `empty` (not where the
         deprecated `jet` or `blow_out` sets the mode).
-      RuntimeError: No deck, no tips, the iSWAP not parked, a container without height-volume
-        functions under CAPACITIVE or auto surface following, no liquid found, or a container
-        found without the room.
+      RuntimeError: No deck, no tips, the iSWAP not parked, `channel` and `well` on a head not
+        modelled, a container without height-volume functions under CAPACITIVE or auto surface
+        following, no liquid found, or a container found without the room.
       TypeError: A tip that is not a Hamilton tip.
     """
     if jet is not None:
@@ -3520,8 +3545,9 @@ class Head96(Head):
         search speed under OFF, auto surface following under OFF without a liquid height over 0,
         or a minimum height over the surface under OFF.
       RuntimeError: If the head carries no tips, the iSWAP is not parked, the driver was given no
-        deck, a CAPACITIVE search found no liquid, or the container has no height-volume functions
-        under auto surface following.
+        deck, `channel` and `well` are given to a head that is not modelled, a CAPACITIVE search
+        found no liquid, or the container has no height-volume functions under auto surface
+        following.
     """
     if mix_position_from_liquid_surface is not None:
       warnings.warn(
