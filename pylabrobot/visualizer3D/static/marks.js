@@ -285,7 +285,7 @@ export function buildReferenceMarks() {
     const sz = carried(index)
       ? (model.reference_point.z ?? 0)
       : deckZ === null
-        ? 0
+        ? (model.reference_point.z ?? 0)
         : deckZ - world.matrices[index].elements[14];
     const plane = new THREE.Mesh(
       new THREE.PlaneGeometry(REFERENCE_WIDTH, sy),
