@@ -25,6 +25,26 @@ Keep it small and idiomatic to PyLabRobot.
 - **Prefer string `Literal[...]` over enums**, especially anything user-facing. A `Literal["standard", "head", "pump"]` argument plus an internal dict mapping to wire codes reads better at the call site than an enum import. `IntEnum` is fine in narrow internal cases (e.g. a fixed set of wire/register codes never exposed to callers).
 - **API docs:** add `docs/api/pylabrobot.<vendor>.rst` plus a line in `docs/api/pylabrobot.rst`.
 
+### Lifecycle: `setup()`, `stop()`, `connected` and `operational`
+
+`setup()` brings a device up in four steps, in this order:
+
+1. **Identify the device:** choose the physical unit from configuration (port, device ID, host or remote address). Nothing is opened yet.
+2. **Open the transport.**
+3. **Handshake:** the device replies correctly and reports its identity; log that identity at `INFO`. `connected` becomes `True` only now. If the device does not reply correctly, close the transport and raise.
+4. **Setup routine:** the device's own bring-up, for example power on, initialise and home. `operational` becomes `True` only when the routine has finished. If it fails, the device stays connected but not operational, and the error names the part that failed.
+
+Expose exactly these two states as read-only properties:
+
+- **`connected`:** commands can be sent to the device.
+- **`operational`:** the device can carry out its operations now.
+
+`operational` requires `connected`: whenever `connected` is not `True`, `operational` is `False`, including after a lost link. While connected, only `operational` may drop to `False` on its own, when the device reports that it can no longer operate (for example a robot arm that cuts motor power after a collision). Recovery re-runs step 4 without reconnecting, so expose it as its own public method that `setup()` calls.
+
+Publish a state-transition event whenever `connected` or `operational` changes, so observers, including a remote client, see the change without polling.
+
+`stop()` is safe to call in any state: it never raises because the device is not set up or not connected, and it leaves both properties `False`.
+
 ### Share nothing between device drivers
 
 Each driver stands alone: one device's package never imports another's. What more than one device needs goes in
