@@ -560,19 +560,27 @@ class Head96(Head):
     )
 
   def _get_containers_under_channels(
-    self, resource: Union[Plate, Container, List[Well]], channel: str = "A1", well: str = "A1"
+    self,
+    resource: Union[Plate, Container, List[Well]],
+    *,
+    channel: str = "A1",
+    well: str = "A1",
   ) -> Optional[List[Optional[Container]]]:
-    """The container under each channel, in channel order; None where one takes all 96.
+    """The container under each channel, in channel order; None where one container takes all 96.
 
-    With `channel` over `well` of a plate, a channel past the plate's edge stands over None; a
-    channel carrying a tip never does.
+    Args:
+      resource: a plate of 96 wells or of one, a container, or 96 wells.
+      channel: the head channel placed over `well`, A1 to H12. A plate of 96 wells only.
+      well: the well `channel` is placed over, A1 to H12. A plate of 96 wells only.
+
+    Returns:
+      One entry per channel, None for a channel past the plate's edge.
 
     Raises:
-      ValueError: A plate of neither 1 nor 96 wells, a list not of 96 wells, one well of a plate
-        of many; with `channel` over `well`, an unknown or tipless `channel`, an unknown `well`,
-        a plate turned other than by quarter turns or off the head's pitch, or a channel carrying
-        a tip past the plate's edge.
-      RuntimeError: If `channel` and `well` are given to a head that is not modelled.
+      ValueError: If the resource is neither 96 wells nor one container, `channel` or `well` is
+        unknown, `channel` carries no tip, a channel carrying a tip is past the plate's edge, or
+        the plate is not square to the deck at the head's pitch.
+      RuntimeError: If `channel` and `well` are given and the head is not modelled.
     """
     if isinstance(resource, Plate):
       if resource.num_items == 1:
@@ -621,6 +629,7 @@ class Head96(Head):
     self,
     resource: Union[Plate, Container, List[Well]],
     offset: Optional[Coordinate],
+    *,
     channel: str = "A1",
     well: str = "A1",
   ) -> Tuple[Container, Coordinate, float, float]:
@@ -668,8 +677,8 @@ class Head96(Head):
       centre = self._position_centred_in(anchor)
       a1 = Coordinate(centre.x, centre.y, a1.z)
     elif anchored and head is not None and isinstance(resource, Plate):
-      corner = get_a1_coordinate(head=head, grid=resource, deck=deck, channel=channel, item=well)
-      a1 = Coordinate(corner.x, corner.y, a1.z)
+      location = get_a1_coordinate(head=head, grid=resource, deck=deck, channel=channel, item=well)
+      a1 = Coordinate(location.x, location.y, a1.z)
     a1 += offset or Coordinate.zero()
     top = anchor.get_location_wrt(deck, x="c", y="c", z="t").z
     return anchor, a1, bottom, top
@@ -1411,12 +1420,12 @@ class Head96(Head):
       How high the liquid stands above the cavity bottom, in mm; 0.0 where none was met.
 
     Raises:
-      ValueError: If an argument is out of range, or `channel` over `well` is refused: an unknown
-        or tipless channel, an unknown well, a tipped channel beside the plate, a plate turned or
-        off the head's pitch, or not a plate of 96 wells.
+      ValueError: If an argument is out of range, or `channel` cannot go over `well`: not a plate
+        of 96 wells, `channel` or `well` unknown, `channel` without a tip, a channel carrying a
+        tip past the plate's edge, or the plate not square to the deck at the head's pitch.
       RuntimeError: If the head carries no tips, the iSWAP is not parked, the driver was given no
-        deck, `channel` and `well` are given to a head that is not modelled, or liquid was found
-        in some rounds and not in others.
+        deck, `channel` and `well` are given and the head is not modelled, or liquid was found in
+        some rounds and not in others.
     """
     if n_replicates < 1:
       raise ValueError(f"n_replicates must be at least 1, is {n_replicates}")
@@ -1481,11 +1490,11 @@ class Head96(Head):
     if not anchor.supports_compute_height_volume_functions():
       raise ValueError(f"no height-to-volume function for {anchor.name}")
     height = await self.probe_liquid_height(
-      resource,
-      offset,
-      lld_sensor,
-      search_speed,
-      n_replicates,
+      resource=resource,
+      offset=offset,
+      lld_sensor=lld_sensor,
+      search_speed=search_speed,
+      n_replicates=n_replicates,
       minimum_traverse_height_start=minimum_traverse_height_start,
       minimum_traverse_height_end=minimum_traverse_height_end,
       channel=channel,
@@ -1994,25 +2003,27 @@ class Head96(Head):
     surface: float,
     bottom: float,
   ) -> None:
-    """Set the found container's tracker to the volume the surface stands for, 20 % off warned.
+    """Set the tracker of the container the search stopped in to the volume the surface stands for.
 
-    The found container is the one under the tipped sensor channels, A1, B2, G11 and H12 within
-    `lld_sensor`. Where those stand over several, the search stopped at the one whose tracked
-    surface is highest, lowest under "all", as the sensors trigger.
+    That container is under a sensing channel of `lld_sensor` that carries a tip; of several, the
+    one tracked highest, or lowest under "all". Warns when the volume is 20 % off the tracked one.
 
     Args:
-      anchor: the container the head was placed by; the found one where a container takes all 96.
+      anchor: the container the head was placed by; taken where `containers` is None.
       containers: the container under each channel, as `_get_containers_under_channels`.
-      lld_sensor: the sensors searched.
+      lld_sensor: which cLLD sensors trigger.
       surface: the surface found, in deck mm.
       bottom: `anchor`'s cavity bottom, in deck mm.
     """
     container = anchor
     if containers is not None and self.resource is not None:
       shafts = self.resource.get_all_items()
-      sensing = {"A1 or B2": ("A1", "B2"), "G11 or H12": ("G11", "H12")}.get(
-        lld_sensor, ("A1", "B2", "G11", "H12")
-      )
+      sensing = {
+        "A1 or B2": ("A1", "B2"),
+        "G11 or H12": ("G11", "H12"),
+        "any": ("A1", "B2", "G11", "H12"),
+        "all": ("A1", "B2", "G11", "H12"),
+      }[lld_sensor]
       candidates: List[Container] = []
       for name in sensing:
         index = shafts.index(self.resource.get_item(name))
@@ -2021,19 +2032,16 @@ class Head96(Head):
           candidates.append(under)
 
       def get_tracked_surface(candidate: Container) -> float:
-        """The candidate's tracked surface, in absolute mm."""
-        return candidate.get_absolute_location("c", "c", "cavity_bottom").z + (
+        """Where the candidate's tracked surface stands, in mm."""
+        return candidate.get_absolute_location(x="c", y="c", z="cavity_bottom").z + (
           candidate.compute_height_from_volume(candidate.tracker.get_used_volume())
         )
 
-      if len(candidates) == 1:
-        container = candidates[0]
-      elif candidates:
-        container = (min if lld_sensor == "all" else max)(candidates, key=get_tracked_surface)
       if candidates:
+        container = (min if lld_sensor == "all" else max)(candidates, key=get_tracked_surface)
         bottom += (
-          container.get_absolute_location("c", "c", "cavity_bottom").z
-          - anchor.get_absolute_location("c", "c", "cavity_bottom").z
+          container.get_absolute_location(x="c", y="c", z="cavity_bottom").z
+          - anchor.get_absolute_location(x="c", y="c", z="cavity_bottom").z
         )
     try:
       measured = container.compute_volume_from_height(max(round(surface - bottom, 2), 0.0))

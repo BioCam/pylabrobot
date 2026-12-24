@@ -10,6 +10,7 @@ from pylabrobot.lib.liquid_handling.mix import Mix
 from pylabrobot.resources import set_tip_tracking, set_volume_tracking
 from pylabrobot.resources.agenbio.plates import agenbio_1_troughplate_190mL_Fl
 from pylabrobot.resources.carrier import Carrier
+from pylabrobot.resources.corning.plates import cor_96_wellplate_360uL_Fb
 from pylabrobot.resources.hamilton import (
   TIP_CAR_480_A00,
   STARLetDeck,
@@ -99,8 +100,6 @@ class TestSimulatedHead96MasterCommands(unittest.IsolatedAsyncioTestCase):
     self.assertAlmostEqual(height, trough.compute_height_from_volume(100_000.0), delta=0.1)
 
   async def test_a_found_surface_sets_the_volume_of_the_well_under_the_sensing_channel(self):
-    from pylabrobot.resources.corning.plates import cor_96_wellplate_360uL_Fb
-
     set_volume_tracking(True)
     self.addCleanup(set_volume_tracking, False)
     plate_carrier = cast(Carrier, self.deck.get_resource("plate carrier"))

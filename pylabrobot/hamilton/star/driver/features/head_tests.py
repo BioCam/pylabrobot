@@ -792,7 +792,7 @@ class TestMix(unittest.IsolatedAsyncioTestCase):
     tip_rack.set_tip_state({identifier: identifier in ("A1", "H12") for identifier in identifiers})
     await self.head.pick_up_tips(tip_rack)
     a1, h12 = self.plate.get_item("A1"), self.plate.get_item("H12")
-    bottom = a1.get_location_wrt(self.deck, "c", "c", "cavity_bottom").z
+    bottom = a1.get_location_wrt(other=self.deck, x="c", y="c", z="cavity_bottom").z
     overhang = await self.head.request_tip_overhang()
     c = self.head.configuration
     found_volume = a1.compute_volume_from_height(2.0)
@@ -2101,43 +2101,33 @@ class TestHead96AspirateDispense(unittest.IsolatedAsyncioTestCase):
     )
     await self.head.pick_up_tips(tip_rack)
     # channel, well, the well under channel A1, and the quadrant's rows and first column
-    for channel, well_identifier, under_a1, rows, first_column in (
+    for channel, well, under_a1, rows, first_column in (
       ("A1", "A1", "A1", "ACEG", 1),
       ("A1", "A2", "A2", "ACEG", 2),
       ("A1", "B1", "B1", "BDFH", 1),
       ("A1", "B2", "B2", "BDFH", 2),
       ("C3", "C3", "A1", "ACEG", 1),
     ):
-      with self.subTest(channel=channel, well=well_identifier):
+      with self.subTest(channel=channel, well=well):
         self.sent.clear()
-        await self.head.aspirate(
-          resource=self.plate, volume=50.0, channel=channel, well=well_identifier
-        )
+        await self.head.aspirate(resource=self.plate, volume=50.0, channel=channel, well=well)
         centre = self.plate.get_item(under_a1).get_location_wrt(
-          self.deck, "c", "c", "cavity_bottom"
+          other=self.deck, x="c", y="c", z="cavity_bottom"
         )
         self.assertEqual(self.sent[0][1]["x_position"], round(centre.x * 10))
         self.assertEqual(self.sent[0][1]["y_position"], round(centre.y * 10))
         drawn = {
-          well.get_identifier()
-          for well in self.plate.get_all_items()
-          if well.tracker.get_used_volume() < 200.0
+          item.get_identifier()
+          for item in self.plate.get_all_items()
+          if item.tracker.get_used_volume() < 200.0
         }
         quadrant = {f"{row}{column}" for row in rows for column in range(first_column, 13, 2)}
         self.assertEqual(drawn, quadrant)
-        await self.head.dispense(
-          resource=self.plate, volume=50.0, channel=channel, well=well_identifier
-        )
+        await self.head.dispense(resource=self.plate, volume=50.0, channel=channel, well=well)
         self.assertEqual(self.well_volumes(), {200.0})
     # mix places the head as aspirate does, through the same anchor
-    positions: List[Tuple[float, float]] = []
-    move = self.head.move_to_xy_position
-
-    async def recorded_move(x: float, y: float, **kwargs: Any) -> None:
-      positions.append((x, y))
-      await move(x, y, **kwargs)
-
-    self.head.move_to_xy_position = recorded_move  # type: ignore[method-assign]
+    move = unittest.mock.AsyncMock(wraps=self.head.move_to_xy_position)
+    self.head.move_to_xy_position = move  # type: ignore[method-assign]
     await self.head.mix(
       resource=self.plate,
       mix=Mix(volume=10.0, repetitions=1, flow_rate=50.0),
@@ -2145,9 +2135,12 @@ class TestHead96AspirateDispense(unittest.IsolatedAsyncioTestCase):
       channel="A1",
       well="B2",
     )
-    centre = self.plate.get_item("B2").get_location_wrt(self.deck, "c", "c", "cavity_bottom")
-    self.assertAlmostEqual(positions[0][0], centre.x, delta=0.05)
-    self.assertAlmostEqual(positions[0][1], centre.y, delta=0.05)
+    centre = self.plate.get_item("B2").get_location_wrt(
+      other=self.deck, x="c", y="c", z="cavity_bottom"
+    )
+    x, y = move.await_args_list[0].args
+    self.assertAlmostEqual(x, centre.x, delta=0.05)
+    self.assertAlmostEqual(y, centre.y, delta=0.05)
     self.sent.clear()
     for channel, well, message in (
       ("B2", "B2", "carries no tip"),
